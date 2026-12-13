@@ -1,0 +1,37 @@
+name: Full synthetic CRE Foundry integration
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'cre_foundry/**'
+      - 'tests/**'
+      - '.github/workflows/integrated-rdte.yml'
+      - 'CURRENT_TASK.md'
+  push:
+    branches: [main]
+    paths:
+      - 'cre_foundry/**'
+      - 'tests/**'
+      - '.github/workflows/integrated-rdte.yml'
+permissions:
+  contents: read
+env:
+  SOURCE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+jobs:
+  all-synthetic-tests:
+    name: all unit and independent oracle tests / ubuntu24
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Pinned checkout Node24
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - run: |
+          python3 --version
+          echo "source_head=${SOURCE_HEAD_SHA}"
+          echo "checkout=$(git rev-parse HEAD)"
+      - run: python3 -m unittest discover -s tests -v
+      - run: |
+          python3 -m cre_foundry.synthesizer
+          python3 -m cre_foundry.nonlinear --seed 23
