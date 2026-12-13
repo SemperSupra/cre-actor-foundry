@@ -1,0 +1,31 @@
+name: CPU-first independent qualification
+on:
+  push:
+    branches: [main, 'rdte/**']
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    name: ${{ matrix.lane }} / ubuntu-24.04 / stdlib
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        lane: [mechanics, oracle]
+    steps:
+      - name: Checkout pinned GitHub Action
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Python and source identity
+        run: |
+          python3 --version
+          git rev-parse HEAD
+      - name: Independent unit tests
+        run: python3 -m unittest discover -s tests -p 'test_${{ matrix.lane }}.py' -v
+      - name: Machine-readable evidence / negative controls
+        run: python3 -m cre_foundry.${{ matrix.lane }}
