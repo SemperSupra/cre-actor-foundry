@@ -6,6 +6,8 @@ on:
     branches: [main]
 permissions:
   contents: read
+env:
+  SOURCE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 jobs:
   qualify:
     name: ${{ matrix.lane }} / ubuntu-24.04 / stdlib

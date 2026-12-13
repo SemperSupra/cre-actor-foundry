@@ -95,7 +95,8 @@ def experiment() -> dict:
     }
     return {
         'schema':'cre-instrumentation-fixture/v1',
-        'source_sha':os.getenv('GITHUB_SHA','local'),
+        'source_sha':os.getenv('SOURCE_HEAD_SHA', os.getenv('GITHUB_SHA','local')),
+        'checkout_sha':os.getenv('GITHUB_SHA','local'),
         'scope':'synthetic, deterministic VM; validates declared sensor contracts, not actual QEMU or autonomous creation',
         'trace_events':len(trace), 'sensors_qualified':3,
         'checks':checks,'status':'PASS' if all(checks.values()) else 'FAIL',

@@ -107,7 +107,8 @@ def experiment(seed: int = 23) -> dict:
     }
     return {
       'schema': 'cre-mechanism-probe/v1', 'seed': seed,
-      'source_sha': os.getenv('GITHUB_SHA','local'),
+      'source_sha': os.getenv('SOURCE_HEAD_SHA', os.getenv('GITHUB_SHA','local')),
+      'checkout_sha': os.getenv('GITHUB_SHA','local'),
       'claim_scope': 'affine experts; fixed semantic router; not transformer or learned routing',
       'samples': {'train_per_domain':64,'test_per_domain':64,'synthetic':True},
       'parameter_counts': {'three_experts':6,'dense_control':6},

@@ -51,8 +51,8 @@ def experiment(seed: int = 23) -> dict:
         'correct_expert_dominates': all(weights[d][d] > .95 for d in DOMAINS),
         'frozen_uniform_negative_control': any(v > .05 for v in before.values()),
     }
-    return {'schema':'cre-router-calibration/v1','seed':seed,'source_sha':os.getenv('GITHUB_SHA','local'),
-            'claim_scope':'task-domain supplied to router; outcome-trained softmax over frozen affine specialists; NOT transformer router',
+    return {'schema':'cre-router-calibration/v1','seed':seed,'source_sha':os.getenv('SOURCE_HEAD_SHA', os.getenv('GITHUB_SHA','local')),
+            'checkout_sha':os.getenv('GITHUB_SHA','local'), 'claim_scope':'task-domain supplied to router; outcome-trained softmax over frozen affine specialists; NOT transformer router',
             'initial_mse':before,'calibrated_mse':after,'router_probabilities':weights,'checks':checks,
             'status':'PASS' if all(checks.values()) else 'FAIL'}
 
