@@ -1,11 +1,13 @@
 name: CPU-first independent qualification
 on:
   push:
-    branches: [main, 'rdte/**']
+    branches: [main]
   pull_request:
     branches: [main]
 permissions:
   contents: read
+env:
+  SOURCE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 jobs:
   qualify:
     name: ${{ matrix.lane }} / ubuntu-24.04 / stdlib
@@ -15,10 +17,10 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        lane: [mechanics, oracle]
+        lane: [mechanics, oracle, router]
     steps:
-      - name: Checkout pinned GitHub Action
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Checkout pinned GitHub Action (v5 / Node 24)
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
       - name: Python and source identity

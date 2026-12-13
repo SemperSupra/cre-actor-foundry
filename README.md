@@ -14,7 +14,7 @@ python3 -m cre_foundry.mechanics --seed 23
 python3 -m cre_foundry.oracle
 ```
 
-[CI](.github/workflows/cpu-rdte.yml) runs the mechanics and instrumentation lanes as separate jobs on standard public `ubuntu-24.04` runners, max two jobs concurrently, fail-fast disabled, 10-minute cap. Each outputs a machine-readable JSON receipt including the source commit identity in GitHub Actions.
+[CI](.github/workflows/cpu-rdte.yml) runs the mechanics and instrumentation lanes as separate jobs on standard public `ubuntu-24.04` runners, max two jobs concurrently, fail-fast disabled, 10-minute cap. Each outputs a machine-readable JSON receipt including both the original source-head SHA and the checked-out SHA (different on pull requests).
 
 ### Mechanics
 
