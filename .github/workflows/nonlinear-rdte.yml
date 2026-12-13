@@ -1,0 +1,38 @@
+name: Nonlinear expert-routing RDT&E
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'cre_foundry/nonlinear.py'
+      - 'tests/test_nonlinear.py'
+      - '.github/workflows/nonlinear-rdte.yml'
+      - 'docs/rdte/r3-nonlinear.md'
+  push:
+    branches: [main]
+    paths:
+      - 'cre_foundry/nonlinear.py'
+      - 'tests/test_nonlinear.py'
+      - '.github/workflows/nonlinear-rdte.yml'
+permissions:
+  contents: read
+env:
+  SOURCE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+jobs:
+  qualify:
+    name: nonlinear / seed ${{ matrix.seed }} / Ubuntu24
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        seed: [23, 71, 103]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - run: |
+          python3 --version
+          git rev-parse HEAD
+      - run: python3 -m unittest discover -s tests -p test_nonlinear.py -v
+      - run: python3 -m cre_foundry.nonlinear --seed ${{ matrix.seed }}
