@@ -32,3 +32,14 @@ An original synthetic register/memory/port VM. Declaratively specified sensors o
 - Adapter routing vs native expansion vs conventional external tool actor; all compare against actual executed task outcomes.
 
 Model Artifact Foundry remains the authority for artifact identity, licensing, custody and hydration. This repository does not mint a competing model registry or approve releases.
+
+## R3 independent experimental batches
+
+Two additional [owner-scoped](https://github.com/SemperSupra/cre-actor-foundry-private/issues/1) public-safe experimental branches have been natively qualified and merged:
+
+- **Nonlinear feature-routed neural specialists:** [R3-A](docs/rdte/r3-nonlinear.md), [PR #4](https://github.com/SemperSupra/cre-actor-foundry/pull/4), three native seeds [run 49072136583](https://github.com/SemperSupra/cre-actor-foundry/actions/runs/49072136583). Each specialist is a small trainable two-layer FFN, and the router chooses using a continuous feature rather than being directly passed a family label. Hard top-1 inference is evaluated, but training routing remains soft/differentiable.
+- **Executable sensor code generation:** [R3-C](docs/rdte/r3-sensors.md), [PR #5](https://github.com/SemperSupra/cre-actor-foundry/pull/5), [native run 49072139005](https://github.com/SemperSupra/cre-actor-foundry/actions/runs/49072139005). Deterministic generated code runs in an interpreter subprocess; external fixed fixtures reject spoof/tamper/omit. This is **not** LLM-driven autonomous instrumentation generation or native QEMU runtime.
+
+Reproduce all scopes with `python3 -m unittest discover -s tests -v`; run each receipt command with `python3 -m cre_foundry.nonlinear --seed 23` and `python3 -m cre_foundry.synthesizer`. [Full integration CI](.github/workflows/integrated-rdte.yml) asserts all source-adjacent tests together. No paid/cloud GPU or private inputs used.
+
+The next hard research questions are native transformer/MoE expert insertion, frozen-vs-learned token routers, routed-adapter and compute-matched dense controls, and a model proposing genuinely new instrumentation against an independently instrumented target. AMD activation remains held pending actual throughput and entitlement evidence.
