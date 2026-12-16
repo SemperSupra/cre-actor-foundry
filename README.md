@@ -24,12 +24,11 @@ Three affine experts (6 trainable parameters total) with **hard-coded semantic r
 
 An original synthetic register/memory/port VM. Declaratively specified sensors observe instrumented traces; separately hand-authored expected fixtures validate results. Tampered, omitted, spoofed, wrong-target and unsupported-vantage controls must fail closed. No actual QEMU, device execution, model-generated instrumentation or protector bypass is involved.
 
-## Next experimental fronts
+## R4 CPU experiments
 
-- Learned router with cold-start ablation; clone-warm-start vs random and frozen-vs-calibrated router.
-- Matched optimizer, data and training-compute controls; small PyTorch MoE only after stdlib baseline native qualification.
-- Real QEMU CRE target integration through CRE-owned fixtures with independent oracles and provenance; do not copy private source into hosted public jobs.
-- Adapter routing vs native expansion vs conventional external tool actor; all compare against actual executed task outcomes.
+- [Sparse token training and matched controls](docs/rdte/r4-sparse.md) cover three seeds, 12 intervention combinations and dense, residual adapter and nearest-neighbor comparisons. Run `python3 -m cre_foundry.sparse --seed 23`.
+- [Learned sensor proposals](docs/rdte/proposal.md) use a finite synthetic event language and independent expected outputs. Run `python3 -m cre_foundry.proposal`.
+- [Independent jobs](.github/workflows/sparse-qualification.yml) report source, checkout, process timing and memory. Numerical comparisons are exploratory.
 
 Model Artifact Foundry remains the authority for artifact identity, licensing, custody and hydration. This repository does not mint a competing model registry or approve releases.
 
@@ -41,5 +40,3 @@ Two additional [owner-scoped](https://github.com/SemperSupra/cre-actor-foundry-p
 - **Executable sensor code generation:** [R3-C](docs/rdte/r3-sensors.md), [PR #5](https://github.com/SemperSupra/cre-actor-foundry/pull/5), [native run 49072139005](https://github.com/SemperSupra/cre-actor-foundry/actions/runs/49072139005). Deterministic generated code runs in an interpreter subprocess; external fixed fixtures reject spoof/tamper/omit. This is **not** LLM-driven autonomous instrumentation generation or native QEMU runtime.
 
 Reproduce all scopes with `python3 -m unittest discover -s tests -v`; run each receipt command with `python3 -m cre_foundry.nonlinear --seed 23` and `python3 -m cre_foundry.synthesizer`. [Full integration CI](.github/workflows/integrated-rdte.yml) asserts all source-adjacent tests together. No paid/cloud GPU or private inputs used.
-
-The next hard research questions are native transformer/MoE expert insertion, frozen-vs-learned token routers, routed-adapter and compute-matched dense controls, and a model proposing genuinely new instrumentation against an independently instrumented target. AMD activation remains held pending actual throughput and entitlement evidence.
