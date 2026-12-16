@@ -55,6 +55,9 @@ class Machine:
         self._process = self._socket = self._stream = self._tmp = None
         self._seq = 0
 
+    def _fixture(self, root):
+        return []
+
     def __enter__(self):
         if self._tmp is not None:
             raise RuntimeError("machine is single-use")
@@ -73,6 +76,7 @@ class Machine:
                 "-smp", str(self.cpu), "-m", str(self.ram_mib),
                 "-object", f"memory-backend-file,id=labram,size={self.ram_mib}M,"
                            f"mem-path={self._ram},share=on",
+                *self._fixture(root),
                 "-qmp", f"unix:{endpoint},server=on,wait=off",
             ], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
             deadline = time.monotonic() + 10

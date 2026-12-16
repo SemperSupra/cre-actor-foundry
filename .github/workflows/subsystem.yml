@@ -1,0 +1,59 @@
+name: Blind subsystem and independent controls
+on:
+  pull_request:
+    branches: [main]
+    paths: ['cre_foundry/**', 'tests/**', '.github/workflows/subsystem.yml']
+  push:
+    branches: [main]
+    paths: ['cre_foundry/**', 'tests/**', '.github/workflows/subsystem.yml']
+permissions:
+  contents: read
+jobs:
+  panel:
+    name: subsystem / ${{ matrix.panel }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      max-parallel: 4
+      fail-fast: false
+      matrix:
+        panel: [E, D, A, B, C, F, G, H]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Identify the candidate
+        env:
+          SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "source=$SOURCE checkout=$GITHUB_SHA cpus=$(nproc)"
+          python3 --version
+      - name: Provision distribution QEMU
+        if: matrix.panel == 'E'
+        run: |
+          set -euo pipefail
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          pkg=$(apt-cache policy qemu-system-x86 | awk '/Candidate:/ {print $2}')
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends "qemu-system-x86=$pkg"
+          echo "qemu_package=$pkg"
+          sha256sum "$(command -v qemu-system-x86_64)"
+      - name: Execute the selected experiment
+        env:
+          PANEL: ${{ matrix.panel }}
+        run: |
+          set -euo pipefail
+          test "$(id -u)" -ne 0
+          case "$PANEL" in
+            A|B|C) args=(cre_foundry.corroborate "$PANEL"); suite=ReliabilityTests ;;
+            D|H) args=(cre_foundry.projection "$PANEL"); suite=ProjectionTests ;;
+            E) args=(cre_foundry.block_lab); suite=ProjectionTests ;;
+            F|G) args=(cre_foundry.scale "$PANEL"); suite=ModelTests ;;
+            *) exit 2 ;;
+          esac
+          python3 -B -m unittest discover -s tests -p test_subsystem.py -k "$suite" -v
+          out="$RUNNER_TEMP/$PANEL.json"
+          /usr/bin/time -f 'real=%e user=%U rss_kib=%M' python3 -B -m "${args[@]}" > "$out"
+          sha256sum "$out"
+          echo "RESULT=$(cat "$out")"
