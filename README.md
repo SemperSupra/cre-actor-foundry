@@ -1,5 +1,11 @@
 # CRE Actor Foundry — public CPU-first workbench
 
+## First autonomous investigation
+
+Start with the [guestless QEMU investigation](docs/rdte/investigation.md). Give the actor a resource goal and withhold the condition. Check selected measurements, numerical diagnosis, abstention controls, independent host observations and cleanup. The rule-based baseline uses two existing sensors. Next test selection on unfamiliar evidence and independently checked new sensor proposals.
+
+Keep [R8 reliability](docs/rdte/r8.md) and [R12 small transformer training](docs/rdte/r12.md) in parallel. Compare them on their own evidence. The [workflow](.github/workflows/investigation.yml) runs four independent jobs.
+
 Authority and continuation: [private CRE Actor Foundry #1](https://github.com/SemperSupra/cre-actor-foundry-private/issues/1). Read [AGENTS.md](AGENTS.md), then [CURRENT_TASK.md](CURRENT_TASK.md).
 
 This repository contains **original synthetic, public-safe experiments** for studying whether expertise can be trained, replaced and composed in bounded mechanisms. It does **not** contain private CRE targets, firmware, training corpora, checkpoint weights or inference credentials.
