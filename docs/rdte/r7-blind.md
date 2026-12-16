@@ -30,3 +30,26 @@ Four policies see the same shuffled cases, in separate processes with reset stat
 Each panel reuses ten fresh frozen hosts and the same 1,024 held-out attempts per seed across all conditions. Comparisons are paired, so conditions are not independent samples. Four regional rows follow the order old left, old right, A, B. The [R6 gates](r6-selective.md) apply per seed. The selective screen uses 0.10 loss per abstention, minimum 90% coverage per region, maximum 50% total extra reads and the original error margins. All ten seeds must pass a condition. An answered example can select the right slot and still have nonzero numerical error. Missing and invalid evidence count as refusals with unknown slot correctness. For ambiguity after a fine read, the shadow slot uses the last available correction. The uncorrected coarse fallback is a scoring comparison only.
 
 Successful CI establishes that the experiment completed. A negative quality result remains negative. Neither the calibration resource nor the failure model has been established on a connected device.
+
+## R7-B · Hidden timing and cost
+
+These two follow-up panels ask whether the earlier fixed step phase favored a particular reference interval. They pair the same observations under a fine-only step and a shared step. `phase_clean` has no missing task readings. `phase_mixed` uses the hidden switching mask. For each transport and step type the same streams go to four policies.
+
+| Policy | Reference interval | Explicit missing-reading retry |
+| --- | ---: | --- |
+| reference | 32 | Paced |
+| fast | 16 | Paced |
+| fixed | 32 | Always once |
+| fast_fixed | 16 | Always once |
+
+The additional profiles retain the same request grammar and thresholds. Only the evaluator knows the hidden step time. Calibration costs two attempts each time. Shortening the interval from 32 to 16 raises that charge from 64 to 128 attempts per 1,024 decisions, before counting any task measurements or retries. The per-seed cap stays at 512.
+
+```sh
+out=$(mktemp -d)
+python3 -m cre_foundry.hidden_screen phase_clean --output "$out/phase_clean.jsonl"
+python3 -m cre_foundry.hidden_screen phase_mixed --output "$out/phase_mixed.jsonl"
+```
+
+These panels use 16 fresh seeds, separate from the original three panels. All 16 must pass a condition. With a 32-tick cycle, take the sixteen two-tick phase bins in a permutation generated with seed 73129. For each seed initialize a new generator with `100 * seed + 5`, draw a cycle from 0 through 15, and then one of the two ticks in its bin. Add 256 to the resulting tick. This spreads the hidden changes across the reference cycle and keeps them away from either end of the stream.
+
+For each policy, `onset` is the evaluator's step tick and `refresh` is the first reference at or after it. The fields `before_step`, `lag_errors` and `after_refresh` divide wrong-slot answers into disjoint periods. A reference at the onset is measured before the actor decides on that tick. The evaluator computes these fields only after the worker exits. Compare coverage, cost and charged error alongside wrong slots. The records from paired arms must not be added as independent samples.

@@ -26,7 +26,7 @@ An original synthetic register/memory/port VM. Declaratively specified sensors o
 
 ## R7 hidden failure conditions
 
-[Run the blinded loss, drift and compound experiments](docs/rdte/r7-blind.md). The actor sees one observation at a time. The evaluator retains condition labels and scores every decision and abstention. [Three public jobs](.github/workflows/blind-screen.yml) run the panels independently.
+[Run the blinded loss, drift and compound experiments](docs/rdte/r7-blind.md). The actor sees one observation at a time. The evaluator retains condition labels and scores every decision and abstention. [Five public jobs](.github/workflows/blind-screen.yml) run the three original panels and two hidden-timing follow-ups, with up to three jobs in parallel.
 
 ## R6 selective observation
 

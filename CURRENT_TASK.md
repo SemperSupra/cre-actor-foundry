@@ -24,6 +24,6 @@ Read the [decision rules](docs/rdte/r6-selective.md) and [sensor contract](docs/
 
 ## R7 blind experiments
 
-Read the [blinding protocol](docs/rdte/r7-blind.md) and [fixture definitions](docs/rdte/r7-fixtures.md). Preserve the distinction between an observed measurement and a hidden condition. Check all three panel digests, the per-seed decisions, charged reference attempts and previous regression jobs. Verify residual errors against the timing of the latest available reference without feeding that timing analysis back to the worker.
+Read the [blinding protocol](docs/rdte/r7-blind.md) and [fixture definitions](docs/rdte/r7-fixtures.md). Preserve the distinction between an observed measurement and a hidden condition. Check all five panel digests, the per-seed decisions, charged reference attempts and previous regression jobs. Verify residual errors against the timing of the latest available reference without feeding that timing analysis back to the worker.
 
 Leave artifact custody, runtime admission and task qualification with their existing owners. No production deployment or real target testing follows from this screen.

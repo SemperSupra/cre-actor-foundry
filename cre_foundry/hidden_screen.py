@@ -9,10 +9,10 @@ import os
 from pathlib import Path
 from statistics import fmean
 
-from cre_foundry.blind import POLICIES, SOURCES, run_actor
+from cre_foundry.blind import PHASE_POLICIES, POLICIES, SOURCES, run_actor
 from cre_foundry.compose import fingerprint, host_id
 from cre_foundry.precision import ORDER
-from cre_foundry.scenarios import PANELS, SEEDS, schedule
+from cre_foundry.scenarios import PANELS, PHASE_PANELS, PHASE_SEEDS, SEEDS, schedule, step_tick
 from cre_foundry.selective import REFUSAL_COST, grade, setup
 
 
@@ -80,14 +80,30 @@ def evaluate(policy, net, coarse, cuts, warm, solo, samples):
                 **grade(rows, warm, solo))
 
 
+def design(panel):
+    if panel in PHASE_PANELS:
+        return PHASE_PANELS[panel], PHASE_SEEDS, PHASE_POLICIES
+    return PANELS[panel], SEEDS, POLICIES
+
+
 def trials(panel, seed):
     host, original, net, groups, coarse, cuts, warm, solo, samples_hash, disjoint = setup(seed, 256)
     code = {s: hashlib.sha256(Path(__file__).with_name(s).read_bytes()).hexdigest() for s in SOURCES}
-    for case in PANELS[panel]:
+    cases, _, policies = design(panel)
+    for case in cases:
         samples = schedule(seed, case, groups)
-        arms = {p: evaluate(p, net, coarse, cuts, warm, solo, samples) for p in POLICIES}
+        arms = {p: evaluate(p, net, coarse, cuts, warm, solo, samples) for p in policies}
         if not disjoint or host_id(host) != original:
             raise ValueError("training or host invariant failed")
+        if panel in PHASE_PANELS:
+            onset = step_tick(seed)
+            for name, arm in arms.items():
+                interval = 16 if name in ("fast", "fast_fixed") else 32
+                refresh = ((onset+interval-1)//interval)*interval
+                ticks = arm["wrong_ticks"]
+                arm.update(onset=onset, refresh=refresh, before_step=sum(t < onset for t in ticks),
+                           lag_errors=sum(onset <= t < refresh for t in ticks),
+                           after_refresh=sum(t >= refresh for t in ticks))
         yield dict(schema="blind/v1", panel=panel, seed=seed, case=case, arms=arms,
                    source=os.getenv("SOURCE_HEAD_SHA"), checkout=os.getenv("GITHUB_SHA"),
                    worker=code, host=original, samples=samples_hash, cuts=cuts,
@@ -95,9 +111,10 @@ def trials(panel, seed):
                    warm=warm, standalone=solo[2:])
 
 
-def run(panel, output, seeds=SEEDS):
+def run(panel, output):
     """Retain a complete receipt for each challenge and a short CI summary."""
-    summary = {k: {p: [0, 0, 0, 0] for p in POLICIES} for k in PANELS[panel]}
+    cases, seeds, policies = design(panel)
+    summary = {k: {p: [0, 0, 0, 0] for p in policies} for k in cases}
     with output.open("w", encoding="utf-8", newline="\n") as f:
         for seed in seeds:
             for rec in trials(panel, seed):
@@ -113,7 +130,7 @@ def run(panel, output, seeds=SEEDS):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("panel", choices=PANELS)
+    parser.add_argument("panel", choices=PANELS | PHASE_PANELS)
     parser.add_argument("--output", type=Path, required=True, help="destination JSONL file")
     args = parser.parse_args()
     print(json.dumps(run(args.panel, args.output), sort_keys=True))
