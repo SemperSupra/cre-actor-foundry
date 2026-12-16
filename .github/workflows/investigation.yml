@@ -17,7 +17,7 @@ jobs:
       max-parallel: 4
       fail-fast: false
       matrix:
-        trial: [alpha, beta, reference, transformer]
+        trial: [gamma, delta, alpha, beta, reference, transformer]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -30,8 +30,8 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           echo "source=$SOURCE_HEAD_SHA checkout=$GITHUB_SHA cpus=$(nproc)"
           python3 --version
-      - name: Provision distribution QEMU for the two guestless jobs
-        if: matrix.trial == 'alpha' || matrix.trial == 'beta'
+      - name: Provision distribution QEMU for guestless jobs
+        if: matrix.trial != 'reference' && matrix.trial != 'transformer'
         run: |
           set -euo pipefail
           sudo apt-get -o Acquire::Retries=3 update -qq
@@ -50,6 +50,10 @@ jobs:
             alpha|beta)
               suites="inquirer lab_machine investigation"
               args=(cre_foundry.investigation "$TRIAL")
+              ;;
+            gamma|delta)
+              suites="capacity_actor capacity"
+              args=(cre_foundry.capacity "$TRIAL")
               ;;
             reference)
               suites=reference_trial
