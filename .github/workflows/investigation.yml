@@ -17,7 +17,7 @@ jobs:
       max-parallel: 4
       fail-fast: false
       matrix:
-        trial: [gamma, delta, alpha, beta, reference, transformer]
+        trial: [epsilon, zeta, gamma, delta, alpha, beta, reference, transformer]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -54,6 +54,10 @@ jobs:
             gamma|delta)
               suites="capacity_actor capacity"
               args=(cre_foundry.capacity "$TRIAL")
+              ;;
+            epsilon|zeta)
+              suites="active_actor active_cases active"
+              args=(cre_foundry.active "$TRIAL")
               ;;
             reference)
               suites=reference_trial
