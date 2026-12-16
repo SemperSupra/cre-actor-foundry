@@ -1,0 +1,47 @@
+name: Sparse training and learned synthetic programs
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'cre_foundry/**'
+      - 'tests/**'
+      - '.github/workflows/sparse-qualification.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'cre_foundry/**'
+      - 'tests/**'
+      - '.github/workflows/sparse-qualification.yml'
+permissions:
+  contents: read
+env:
+  SOURCE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+jobs:
+  qualify:
+    name: synthetic / ${{ matrix.case }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      max-parallel: 2
+      fail-fast: false
+      matrix:
+        case: [23, proposal, 71, 103]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Confirm checkout and measure CPU work
+        env:
+          CASE: ${{ matrix.case }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "source=$SOURCE_HEAD_SHA checkout=$GITHUB_SHA cpus=$(nproc)"
+          python3 --version
+          if [[ "$CASE" == proposal ]]; then
+            python3 -m unittest discover -s tests -p test_proposal.py -v
+            /usr/bin/time -f 'real=%e user=%U rss_kib=%M' python3 -m cre_foundry.proposal
+          else
+            python3 -m unittest discover -s tests -p test_sparse.py -v
+            /usr/bin/time -f 'real=%e user=%U rss_kib=%M' python3 -m cre_foundry.sparse --seed "$CASE"
+          fi

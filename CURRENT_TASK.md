@@ -10,14 +10,8 @@ Authority: [CRE Actor Foundry private #1](https://github.com/SemperSupra/cre-act
 - **R3-C** [PR #5](https://github.com/SemperSupra/cre-actor-foundry/pull/5) merged `2cf71a9b7705e0a538c760be7102e2c1dab8ca86`; [native run 49072139005](https://github.com/SemperSupra/cre-actor-foundry/actions/runs/49072139005): 1/1 job SUCCESS, four unit tests and nine receipt checks. Three newly generated deterministic executable read-only sensors with independent synthetic event oracle and modified-code / spoof / tamper / drop / invalid-target negatives. Not an LLM-generated arbitrary new vantage, secure OS sandbox, native QEMU or hardware qualification.
 - **R3 integrated**: `.github/workflows/integrated-rdte.yml` is the all-test qualification gate; see its most recent native run for actual accepted result. All studies use public-safe original synthetic data and standard free-tier Ubuntu 24.04 GHA.
 
-## CPE — next independent READY work
+## R4 implementation and evidence
 
-1. **R4-A native transformer MoE**: exact-pinned small open license model or custom CPU architecture with actual sparse *token routing*, trainable expert FFNs, cloned vs random expert initialization, frozen-then-unfrozen router, and expert interference/ablation. Existing E0/E1/E2-tiny fixtures are controls, not proof.
-2. **R4-B DOE controls**: match optimizer, examples, trainable parameter counts, wall-time/cost and held-out task envelope for dense, routed LoRA/adapters and external-tool actors, using existing Model Spelunker/MarkBench contracts.
-3. **R4-C CRE instrumentation creation**: use a model to propose a sensor from a genuine visibility gap; compile and execute in admitted isolated CRE body and compare independent causal observations, including withheld tasks, protector non-bypass and expected failures.
-4. **R4-D expert package compatibility**: minimal package points to authoritative Model Artifact Foundry immutable artifact identity, rights, local hydration, host/router/version/qualification and rollback without a duplicate registry.
-5. **R4-E model scaling readiness**: benchmark actual free-tier CPU/GPU throughput first. AMD MI300X strategic reserve HOLD pending exact entitlement and measured ROCm viability.
+[Training experiments](docs/rdte/r4-sparse.md) exercise one FFN per token during SGD, warm-host expansion and replacement, and controlled baselines. [Sensor experiments](docs/rdte/proposal.md) learn finite programs and checks for specified synthetic gaps. Run both via the README. Verify the source revision, tested checkout, all four [experiment jobs](.github/workflows/sparse-qualification.yml) and the [regression suite](.github/workflows/integrated-rdte.yml). Use the owning work record for accepted revisions.
 
-The live connected QEMU target admission remains with [CRE DLE #4](https://github.com/mark-e-deyoung/ghidra-tools/issues/4). Do not treat synthetic code, native GHA success or model-generated proposals as actual firmware/system effects or promotion rights. Work on R4-A/B/D while that dependent path is unavailable.
-
-CLI: `python3 -m unittest discover -s tests -v`. CI and docs in `.github/workflows/` and `docs/rdte/`.
+Next questions include retention of prior tasks under independently trained composition, comparison against configured external tools and equal-time controls, and discovery of gaps outside this vocabulary. Keep artifact custody, runtime admission and task qualification with their existing owners. No production deployment or real target testing follows from this screen.
