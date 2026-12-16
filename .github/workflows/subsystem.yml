@@ -17,7 +17,7 @@ jobs:
       max-parallel: 4
       fail-fast: false
       matrix:
-        panel: [shared, withheld, concealed, stable, unavailable, switching, recovery, windows, recorder, timing, reset, drift, association, E, D, A, B, C, F, G, H]
+        panel: [rotate, dropout, mismatch, restore, unbounded, invalid, shared, withheld, concealed, stable, unavailable, switching, recovery, windows, recorder, timing, reset, drift, association, E, D, A, B, C, F, G, H]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -47,6 +47,7 @@ jobs:
           test "$(id -u)" -ne 0
           pattern=test_subsystem.py
           case "$PANEL" in
+            rotate|dropout|mismatch|restore|unbounded|invalid) args=(cre_foundry.reference_lab "$PANEL"); suite=ReferenceTests; pattern=test_reference.py ;;
             shared|withheld|concealed) args=(cre_foundry.selection_lab "$PANEL"); suite=SelectionTests; pattern=test_selection.py ;;
             stable|unavailable|switching) args=(cre_foundry.paired_lab "$PANEL"); suite=SelectionTests; pattern=test_selection.py ;;
             recovery|windows|recorder) args=(cre_foundry.bounds_lab "$PANEL"); suite=BoundsTests; pattern=test_bounds.py ;;
