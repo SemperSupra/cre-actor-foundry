@@ -25,7 +25,7 @@ jobs:
       max-parallel: 2
       fail-fast: false
       matrix:
-        case: [primary, stress, 23, proposal, 71, 103, compose, precision]
+        case: [retry, primary, stress, 23, proposal, 71, 103, compose, precision]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -38,7 +38,12 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           echo "source=$SOURCE_HEAD_SHA checkout=$GITHUB_SHA cpus=$(nproc)"
           python3 --version
-          if [[ "$CASE" == primary || "$CASE" == stress ]]; then
+          if [[ "$CASE" == retry ]]; then
+            python3 -m unittest discover -s tests -p test_retry.py -v
+            receipt="$RUNNER_TEMP/retry.jsonl"
+            /usr/bin/time -f 'real=%e user=%U rss_kib=%M' python3 -m cre_foundry.retry | tee "$receipt"
+            sha256sum "$receipt"
+          elif [[ "$CASE" == primary || "$CASE" == stress ]]; then
             python3 -m unittest discover -s tests -p test_selective.py -v
             python3 -m unittest discover -s tests -p test_observation.py -v
             flags=()
