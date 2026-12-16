@@ -5,14 +5,15 @@ from cre_foundry import association as lab
 from cre_foundry.projection import sample
 
 
-def paired(size, ro, connected):
+def paired(size, ro, connected, identity="storage"):
     m = Mock(version="mock", retired=True)
     m.__enter__ = Mock(return_value=m)
     m.__exit__ = Mock(return_value=False)
     item = sample(size, ro)
     item["query-block"]["device"] = "specimen"
     if connected:
-        item["query-block"]["qdev"] = "present"
+        item["query-block"]["qdev"] = identity
+        item["query-block"]["io-status"] = "ok"
     m.observe.return_value = item
     m.inventory.return_value = connected
     m.verify_host.return_value = {"bytes": size << 20, "readonly": ro or not connected}
@@ -36,6 +37,9 @@ class AssociationTests(unittest.TestCase):
         self.assertEqual(lab.worker({"examples": rows})["path"], "link")
         rows[0]["paths"].append("ambiguous")
         self.assertIsNone(lab.worker({"examples": rows}))
+        self.assertIsNone(lab.worker({"examples": rows, "changed": ["link", "ambiguous"]}))
+        self.assertIsNone(lab.worker({"examples": rows, "changed": ["common"]}))
+        self.assertEqual(lab.worker({"examples": rows, "changed": ["link"]})["path"], "link")
 
     def test_lifecycle_and_attachment_contrast(self):
         with patch.object(lab, "Paired", paired):

@@ -11,27 +11,29 @@ from cre_foundry.projection import MIB, ask, digest, learn, project, require
 
 
 class Paired(NoConsumer):
-    def __init__(self, size, readonly, connected):
+    def __init__(self, size, readonly, connected, identity="storage"):
         super().__init__(size, readonly)
+        require(identity in ("storage", "alternate"), "invalid identity")
         self.connected = connected
+        self.identity = identity
 
     def _fixture(self, root):
         args = super()._fixture(root)
         args.extend(["-device", "virtio-blk-pci,drive=other,id=unrelated"])
         if self.connected:
-            args.extend(["-device", "virtio-blk-pci,drive=specimen,id=storage"])
+            args.extend(["-device", f"virtio-blk-pci,drive=specimen,id={self.identity}"])
         return args
 
     def inventory(self):
         self._alive()
-        return corroborate(self._exchange("query-pci"))
+        return corroborate(self._exchange("query-pci"), self.identity)
 
 
-def corroborate(buses):
+def corroborate(buses, identity="storage"):
     # Independent QMP query, same emulator. Use the unrelated disk as a liveness control.
     ids = [dev.get("qdev_id") for bus in buses for dev in bus["devices"]
            if dev["id"]["vendor"] == 0x1af4 and dev["id"]["device"] in (0x1001, 0x1042)]
-    if sorted(str(k) for k in ids) == ["storage", "unrelated"]:
+    if sorted(str(k) for k in ids) == [identity, "unrelated"]:
         return True
     if ids == ["unrelated"]:
         return False
@@ -43,7 +45,7 @@ def paths(data, prefix=""):
     for name, value in data.items():
         key = prefix + "/" + name
         if type(value) is str and value:
-            yield key
+            yield key, value
         if type(value) is dict:
             yield from paths(value, key)
 
@@ -62,15 +64,28 @@ def calibrate():
     examples = []
     for connected, ro in [(False, False), (True, True), (True, False), (False, True)]:
         with Paired(2, ro, connected) as m:
-            fields = sorted(paths(m.observe()))
+            view = dict(paths(m.observe()))
+            if connected and not ro:
+                original = view
+            fields = sorted(view)
             observed = m.inventory()
             require(observed is connected, f"calibration inventory {observed}")
         require(m.retired, "calibration retirement")
         examples.append(dict(paths=fields, present=observed))
-    program = worker(dict(examples=examples))
+    with Paired(2, False, True, "alternate") as m:
+        changed_view = dict(paths(m.observe()))
+        require(m.inventory() is True, "renamed PCI witness")
+    require(m.retired, "intervention retirement")
+    changed = sorted(k for k in original.keys() & changed_view.keys() if original[k] != changed_view[k])
+    fields = set.union(*(set(r["paths"]) for r in examples))
+    fits = sorted(k for k in fields if all((k in r["paths"]) == r["present"] for r in examples))
+    initial = worker(dict(examples=examples))
+    print("CANDIDATES", json.dumps(dict(fits=fits, changed=changed)), file=sys.stderr)
+    require((len(fits) == 1) == (initial is not None), "presence control")
+    program = worker(dict(examples=examples, changed=changed))
     require(program == dict(operation="nonempty-string", path="/query-block/qdev"),
             f"independent admission rejected {program}")
-    return program, examples
+    return program, examples, dict(fits=fits, initial=initial, changed=changed, retired=m.retired)
 
 
 def check(finding, connected, ro, size, minimum):
@@ -81,7 +96,7 @@ def check(finding, connected, ro, size, minimum):
 
 
 def run():
-    program, calibration = calibrate()
+    program, calibration, intervention = calibrate()
     fixed = learn()
     trials = []
     for size, ro, minimum in [(6, False, 6), (8, True, 6), (14, False, 15), (15, True, 19)]:
@@ -91,7 +106,7 @@ def run():
                 projection = project(fixed, data)
                 require(projection is not None, "missing projection")
                 old = ask(dict(minimum=minimum*MIB, reading=projection))
-                associated = program["path"] in set(paths(data))
+                associated = program["path"] in dict(paths(data))
                 pci = m.inventory()
                 packet = dict(fresh=True, association=associated, inventory=pci,
                               minimum=minimum*MIB, **projection)
@@ -114,7 +129,7 @@ def run():
         require(decision == {"status": "unknown"}, "false readiness")
         controls[key] = decision["status"]
     return dict(panel="association", program=program, calibration=calibration,
-                fixed_digest=digest(fixed), trials=trials, controls=controls, retired=12)
+                fixed_digest=digest(fixed), trials=trials, controls=controls, intervention=intervention, retired=13)
 
 
 if __name__ == "__main__":

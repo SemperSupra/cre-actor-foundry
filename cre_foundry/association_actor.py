@@ -4,12 +4,14 @@ import sys
 
 
 def decide(packet):
-    if set(packet) == {"examples"}:
+    if set(packet) in ({"examples"}, {"examples", "changed"}):
         rows = packet["examples"]
         if {row["present"] for row in rows} != {False, True}:
             return None
         candidates = set.union(*(set(r["paths"]) for r in rows))
         fits = [p for p in candidates if all((p in r["paths"]) == r["present"] for r in rows)]
+        if "changed" in packet:
+            fits = [p for p in fits if p in packet["changed"]]
         return dict(operation="nonempty-string", path=fits[0]) if len(fits) == 1 else None
     if not packet.get("fresh") or type(packet.get("association")) is not bool:
         return {"status": "unknown"}
