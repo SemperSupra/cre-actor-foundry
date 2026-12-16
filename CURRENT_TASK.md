@@ -1,5 +1,10 @@
 # Current task — first blind investigation
 
+## Unfamiliar subsystem milestone
+
+Start with the [blind block investigation and independent controls](docs/rdte/subsystem.md). Verify the typed measurement, resource evidence and retirement independently. Count false claims separately from abstention. Preserve all earlier controls. A guestless laboratory result does not confer runtime admission or model qualification.
+
+
 ## First autonomous investigation
 
 Start with the [guestless QEMU investigation](docs/rdte/investigation.md). Give the actor a resource goal and withhold the condition. Check selected measurements, numerical diagnosis, abstention controls, independent host observations and cleanup. The rule-based baseline uses two existing sensors. Then run the [derived capacity experiment](docs/rdte/capacity.md) to infer what should be measured from solved examples and reuse the validated program on a fresh machine.
