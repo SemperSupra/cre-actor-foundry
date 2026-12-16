@@ -1,4 +1,10 @@
-# Current Task — R7 hidden loss and calibration drift
+# Current task — first blind investigation
+
+## First autonomous investigation
+
+Start with the [guestless QEMU investigation](docs/rdte/investigation.md). Give the actor a resource goal and withhold the condition. Check selected measurements, numerical diagnosis, abstention controls, independent host observations and cleanup. The rule-based baseline uses two existing sensors. Next test selection on unfamiliar evidence and independently checked new sensor proposals.
+
+Keep [R8 reliability](docs/rdte/r8.md) and [R12 small transformer training](docs/rdte/r12.md) in parallel. Compare them on their own evidence. The [workflow](.github/workflows/investigation.yml) runs four independent jobs.
 
 Authority: [CRE Actor Foundry private #1](https://github.com/SemperSupra/cre-actor-foundry-private/issues/1). Read [AGENTS.md](AGENTS.md) and current private [CURRENT_TASK.md](https://github.com/SemperSupra/cre-actor-foundry-private/blob/main/CURRENT_TASK.md); do not duplicate private decision authority.
 
