@@ -24,6 +24,10 @@ Three affine experts (6 trainable parameters total) with **hard-coded semantic r
 
 An original synthetic register/memory/port VM. Declaratively specified sensors observe instrumented traces; separately hand-authored expected fixtures validate results. Tampered, omitted, spoofed, wrong-target and unsupported-vantage controls must fail closed. No actual QEMU, device execution, model-generated instrumentation or protector bypass is involved.
 
+## R5 independent composition
+
+[Compare two separately trained specialists on a frozen host](docs/rdte/r5-composition.md). Run `python3 -m cre_foundry.compose` and `python3 -m cre_foundry.precision`. The latter pairs two simulated measurement precisions. Inspect each JSON `quality` result independently of CI success.
+
 ## R4 CPU experiments
 
 - [Sparse token training and matched controls](docs/rdte/r4-sparse.md) cover three seeds, 12 intervention combinations and dense, residual adapter and nearest-neighbor comparisons. Run `python3 -m cre_foundry.sparse --seed 23`.
