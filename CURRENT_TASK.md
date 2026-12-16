@@ -12,7 +12,7 @@ Authority: [CRE Actor Foundry private #1](https://github.com/SemperSupra/cre-act
 
 ## R4 implementation and evidence
 
-[Training experiments](docs/rdte/r4-sparse.md) exercise one FFN per token during SGD, warm-host expansion and replacement, and controlled baselines. [Sensor experiments](docs/rdte/proposal.md) learn finite programs and checks for specified synthetic gaps. Run both via the README. Verify the source revision, tested checkout, all eight [experiment jobs](.github/workflows/sparse-qualification.yml) and the [regression suite](.github/workflows/integrated-rdte.yml). Use the owning work record for accepted revisions.
+[Training experiments](docs/rdte/r4-sparse.md) exercise one FFN per token during SGD, warm-host expansion and replacement, and controlled baselines. [Sensor experiments](docs/rdte/proposal.md) learn finite programs and checks for specified synthetic gaps. Run both via the README. Verify the source revision, tested checkout, all nine [experiment jobs](.github/workflows/sparse-qualification.yml) and the [regression suite](.github/workflows/integrated-rdte.yml). Use the owning work record for accepted revisions.
 
 ## R5 individual and combined performance
 
@@ -20,6 +20,6 @@ Reproduce the [frozen-host and measurement experiments](docs/rdte/r5-composition
 
 ## R6 selective measurement
 
-Read the [decision rules](docs/rdte/r6-selective.md) and [sensor contract](docs/rdte/r6-observation.md). Compare both panels against the original per-region limits. Account for all abstentions and failed readings. Inspect `full` and `selective` for each seed separately. A job success establishes execution integrity only.
+Read the [decision rules](docs/rdte/r6-selective.md) and [sensor contract](docs/rdte/r6-observation.md). Compare the primary, stress and retry panels against the original per-region limits. Account for all abstentions and failed readings. Inspect `full` and `selective` for each seed separately. A job success establishes execution integrity only.
 
 The next questions are whether the channel bounds survive drift, whether missing readings cluster at hard cases and what real coverage costs. Keep comparisons with configured external tools and equal-time controls distinct. Leave artifact custody, runtime admission and task qualification with their existing owners. No production deployment or real target testing follows from this screen.

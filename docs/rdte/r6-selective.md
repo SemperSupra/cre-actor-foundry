@@ -41,3 +41,16 @@ The coarse and fine values can differ by at most 0.084. Outside the 0.088 reques
 - `coarse_fallback` applies the numerical limits to the fallback counterfactual. This cannot qualify a refusal policy by itself.
 
 Every seed must pass for a positive panel result. No production or real device claim follows from the screen.
+
+## R6-C · Retry only a missing reading
+
+Run `python3 -m cre_foundry.retry` for ten paired trials at 256 attempts per region. The seeds are 2609, 2707, 2801, 2903, 3001, 3109, 3203, 3301, 3407 and 3511. These trials use the same calibration size and quality rules with a new sample set. The guard has four variants.
+
+1. Clean service provides every requested reading.
+2. Missing service loses 10% of requested readings in expectation with no retry.
+3. Independent loss attempts one more acquisition on an explicit absence. That second attempt independently has 10% loss probability.
+4. Persistent loss also attempts one more acquisition, which always fails after an initial absence.
+
+First and second loss draws use separate generators seeded with `10*seed+9` and `10*seed+10`. Draws advance once per test example, including those outside the band. The three lossy arms share the same first losses. A retry tries to obtain the original sample, with no change in underlying simulated precision.
+
+The retry wrapper handles only `MissingReading`. Malformed data, stale evidence, generic I/O errors and contradictory readings never trigger a retry. Each initial attempt and retry counts against the 50% budget. `requests` counts first attempts, `reads` counts all attempts. A recovered reading can still be too close to the estimated boundary to answer. Use `answered` to count delivered results. The persistent arm must reproduce the no-retry decisions exactly. The loss mechanisms are experimental controls. The router cannot determine which regime applies from one failed read.

@@ -100,7 +100,7 @@ def grade(rows, warm, solo):
                 coarse_fallback=all(all(v) for v in fallback.values()))
 
 
-def trial(seed, count=1024, *, stress=False):
+def setup(seed, count):
     host, original, a, b, training = prepare(seed)
     net = assemble(host, [a, b])
     calibration = paired(10*seed+7, 1024)
@@ -111,6 +111,14 @@ def trial(seed, count=1024, *, stress=False):
     warm = losses(host, tokens, False)
     solo = warm[:2] + [losses(assemble(host, [m]), tokens, False)[i]
                        for i, m in enumerate((a, b), 2)]
+    combined = training + [t for g in calibration+test for t, _ in g]
+    disjoint = len({(t.x, t.cue) for t in combined}) == len(combined)
+    samples = fingerprint([[(vars(t), z) for t, z in g] for g in calibration+test])
+    return host, original, net, test, coarse, fine, warm, solo, samples, disjoint
+
+
+def trial(seed, count=1024, *, stress=False):
+    host, original, net, test, coarse, fine, warm, solo, samples, disjoint = setup(seed, count)
     outcomes, arms = {}, {}
     # Same random draw for both outages, independent of the measurement.
     rng = random.Random(10*seed+9)
@@ -132,11 +140,10 @@ def trial(seed, count=1024, *, stress=False):
             rows.append(summarize(replies, group, outcomes["coarse"][i], reads))
         arms[policy] = dict(rows=rows, **grade(rows, warm, solo))
 
-    combined = training + [t for g in calibration+test for t, _ in g]
     requested = [sum(near(t.cue, fine, COARSE_BAND) for t, _ in g) for g in test]
     counts = {k: [r["reads"] for r in v["rows"]] for k, v in arms.items()}
     checks = {
-        "disjoint": len({(t.x, t.cue) for t in combined}) == len(combined),
+        "disjoint": disjoint,
         "host_frozen": host_id(host) == original,
         "requests": (counts["query"] == counts["guard"] == requested
                      and counts["coarse"] == counts["refuse"] == [0]*4
@@ -150,17 +157,18 @@ def trial(seed, count=1024, *, stress=False):
     }
     if stress:
         for policy, rate in OUTAGES.items():
-            checks[policy] = counts[policy] == requested and all(
-                (result.reason == "read_failed" and result.slot is None and result.value is None)
-                if near(t.cue, fine, COARSE_BAND) and draw[i*count+j] < rate
-                else result == outcomes["guard"][i][j]
-                for i, group in enumerate(test) for j, (t, _) in enumerate(group)
-                for result in [outcomes[policy][i][j]])
+            expected = []
+            for i, group in enumerate(test):
+                for j, (t, _) in enumerate(group):
+                    lost = near(t.cue, fine, COARSE_BAND) and draw[i*count+j] < rate
+                    expected.append(Outcome(None, None, reason="read_failed") if lost
+                                    else outcomes["guard"][i][j])
+            actual = [r for g in outcomes[policy] for r in g]
+            checks[policy] = counts[policy] == requested and actual == expected
     return dict(schema="selective/v1", panel="stress" if stress else "primary",
                 seed=seed, n_per_region=count,
                 source=os.getenv("SOURCE_HEAD_SHA"), checkout=os.getenv("GITHUB_SHA"),
-                host=original, samples=fingerprint([[(vars(t), z) for t, z in g]
-                                                   for g in calibration+test]),
+                host=original, samples=samples,
                 coarse=coarse, fine=fine, warm=warm, standalone=solo[2:],
                 arms=arms, checks=checks)
 

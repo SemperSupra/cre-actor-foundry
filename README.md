@@ -26,7 +26,7 @@ An original synthetic register/memory/port VM. Declaratively specified sensors o
 
 ## R6 selective observation
 
-[Compare the costs of always routing, requesting a fine measurement and withholding an answer](docs/rdte/r6-selective.md). Run `python3 -m cre_foundry.selective` and `python3 -m cre_foundry.selective --stress`. Each emits one JSON record per seed. The experiment measures requests to a synthetic VM. It makes no claim about hardware.
+[Compare the costs of always routing, requesting a fine measurement and withholding an answer](docs/rdte/r6-selective.md). Run `python3 -m cre_foundry.selective`, `python3 -m cre_foundry.selective --stress` and `python3 -m cre_foundry.retry`. Each emits one JSON record per seed. The experiment measures requests to a synthetic VM. It makes no claim about hardware.
 
 ## R5 independent composition
 
