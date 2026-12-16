@@ -1,6 +1,7 @@
-"""Diagnose a disposable, unattached QEMU block backend using an inferred projection."""
+"""Diagnose a disposable QEMU block backend using an inferred projection."""
 import json
 import os
+import sys
 from pathlib import Path
 
 from cre_foundry.lab_machine import Machine
@@ -8,6 +9,8 @@ from cre_foundry.projection import MIB, ask, digest, learn, project, require
 
 
 class BlockLab(Machine):
+    attached = True
+
     def __init__(self, size, readonly):
         super().__init__(2, 128)
         require(type(size) is int and 1 <= size <= 32 and type(readonly) is bool,
@@ -23,6 +26,8 @@ class BlockLab(Machine):
             options.extend(["-drive", f"if=none,id={name},format=raw,file={path},"
                             f"readonly={'on' if ro else 'off'}"])
         self.disk = root / "specimen"
+        if self.attached:
+            options.extend(["-device", "virtio-blk-pci,drive=specimen"])
         return options
 
     def observe(self):
@@ -48,6 +53,10 @@ class BlockLab(Machine):
         return {"bytes": self.disk.stat().st_size, "readonly": modes == {os.O_RDONLY}}
 
 
+class NoConsumer(BlockLab):
+    attached = False
+
+
 def select(devices):
     require(type(devices) is list, "device list")
     matches = [d for d in devices if type(d) is dict and d.get("device") == "specimen"]
@@ -66,25 +75,40 @@ def score(answer, host, minimum):
             "incorrect block diagnosis")
 
 
+CASES = [(12, True, 8), (3, False, 8), (4, True, 10), (10, False, 10), (16, False, 12)]
+
+
+def observe(m, recipe, size, ro):
+    planned = dict(bytes=size*MIB, readonly=ro)
+    reading = project(recipe, m.observe())
+    host = m.verify_host()
+    record = dict(planned=planned, reading=reading, host=host,
+                  agreement=host == planned == reading)
+    print("OBSERVATION", json.dumps(record, sort_keys=True), file=sys.stderr)
+    return record
+
+
 def run():
     recipe = learn()
     identity = digest(recipe)
-    trials = []
-    for size, ro, floor in [(12, True, 8), (3, False, 8), (4, True, 10),
-                            (10, False, 10), (16, False, 12)]:
+    controls, trials = [], []
+    for size, ro, floor in CASES:
+        with NoConsumer(size, ro) as m:
+            record = observe(m, recipe, size, ro)
+        require(m.retired, "incomplete control retirement")
+        controls.append(dict(**record, retired=m.retired))
+    for size, ro, floor in CASES:
         with BlockLab(size, ro) as m:
-            observation = m.observe()
-            reading = project(recipe, observation)
-            answer = ask(dict(minimum=floor*MIB, reading=reading))
-            host = m.verify_host()
-            require(host == dict(bytes=size*MIB, readonly=ro) == reading, "host evidence")
-            score(answer, host, floor*MIB)
+            record = observe(m, recipe, size, ro)
+            require(record["agreement"], "host evidence")
+            answer = ask(dict(minimum=floor*MIB, reading=record["reading"]))
+            score(answer, record["host"], floor*MIB)
             require(digest(recipe) == identity, "recipe drift")
         require(m.retired, "incomplete retirement")
-        trials.append(dict(minimum=floor*MIB, host=host, answer=answer,
+        trials.append(dict(minimum=floor*MIB, **record, answer=answer,
                            version=m.version, retired=m.retired))
     require(ask(dict(minimum=MIB, reading=None)) == {"status": "unknown"}, "missing data")
-    return dict(panel="E", recipe=recipe, sha256=identity, trials=trials, missing="unknown")
+    return dict(panel="E", recipe=recipe, sha256=identity, trials=trials, controls=controls, missing="unknown")
 
 
 if __name__ == "__main__":

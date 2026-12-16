@@ -44,7 +44,7 @@ class ProjectionTests(unittest.TestCase):
             m.verify_host.return_value = dict(bytes=n*p.MIB, readonly=ro)
             devices.append(m)
             return m
-        with patch.object(block_lab, "BlockLab", fixture):
+        with patch.object(block_lab, "BlockLab", fixture), patch.object(block_lab, "NoConsumer", fixture):
             result = block_lab.run()
         self.assertEqual([x["answer"]["reasons"] for x in result["trials"]],
                          [["read-only"], ["undersized"], ["undersized", "read-only"], [], []])
@@ -53,6 +53,13 @@ class ProjectionTests(unittest.TestCase):
             dev.__exit__.assert_called_once()
         with self.assertRaises(ValueError):
             block_lab.score(result["trials"][-1]["answer"], dict(bytes=1, readonly=False), 5)
+
+    def test_disagreeing_access_is_blocked(self):
+        machine = Mock()
+        machine.observe.return_value = p.sample(3, False)
+        machine.verify_host.return_value = dict(bytes=3*p.MIB, readonly=True)
+        record = block_lab.observe(machine, p.learn(), 3, False)
+        self.assertFalse(record["agreement"])
 
     def test_stale_identity_and_ambiguous_path(self):
         self.assertEqual(p.exercise("D")["ambiguous"], "unknown")
