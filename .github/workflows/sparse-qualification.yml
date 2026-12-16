@@ -25,7 +25,7 @@ jobs:
       max-parallel: 2
       fail-fast: false
       matrix:
-        case: [23, proposal, 71, 103]
+        case: [23, proposal, 71, 103, compose, precision]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -38,9 +38,9 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           echo "source=$SOURCE_HEAD_SHA checkout=$GITHUB_SHA cpus=$(nproc)"
           python3 --version
-          if [[ "$CASE" == proposal ]]; then
-            python3 -m unittest discover -s tests -p test_proposal.py -v
-            /usr/bin/time -f 'real=%e user=%U rss_kib=%M' python3 -m cre_foundry.proposal
+          if [[ "$CASE" == proposal || "$CASE" == compose || "$CASE" == precision ]]; then
+            python3 -m unittest discover -s tests -p "test_${CASE}.py" -v
+            /usr/bin/time -f 'real=%e user=%U rss_kib=%M' python3 -m "cre_foundry.${CASE}"
           else
             python3 -m unittest discover -s tests -p test_sparse.py -v
             /usr/bin/time -f 'real=%e user=%U rss_kib=%M' python3 -m cre_foundry.sparse --seed "$CASE"

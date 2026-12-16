@@ -1,4 +1,4 @@
-# Current Task — R4 native MoE and generated-instrumentation qualification
+# Current Task — R5 independent specialist composition
 
 Authority: [CRE Actor Foundry private #1](https://github.com/SemperSupra/cre-actor-foundry-private/issues/1). Read [AGENTS.md](AGENTS.md) and current private [CURRENT_TASK.md](https://github.com/SemperSupra/cre-actor-foundry-private/blob/main/CURRENT_TASK.md); do not duplicate private decision authority.
 
@@ -12,6 +12,10 @@ Authority: [CRE Actor Foundry private #1](https://github.com/SemperSupra/cre-act
 
 ## R4 implementation and evidence
 
-[Training experiments](docs/rdte/r4-sparse.md) exercise one FFN per token during SGD, warm-host expansion and replacement, and controlled baselines. [Sensor experiments](docs/rdte/proposal.md) learn finite programs and checks for specified synthetic gaps. Run both via the README. Verify the source revision, tested checkout, all four [experiment jobs](.github/workflows/sparse-qualification.yml) and the [regression suite](.github/workflows/integrated-rdte.yml). Use the owning work record for accepted revisions.
+[Training experiments](docs/rdte/r4-sparse.md) exercise one FFN per token during SGD, warm-host expansion and replacement, and controlled baselines. [Sensor experiments](docs/rdte/proposal.md) learn finite programs and checks for specified synthetic gaps. Run both via the README. Verify the source revision, tested checkout, all six [experiment jobs](.github/workflows/sparse-qualification.yml) and the [regression suite](.github/workflows/integrated-rdte.yml). Use the owning work record for accepted revisions.
 
-Next questions include retention of prior tasks under independently trained composition, comparison against configured external tools and equal-time controls, and discovery of gaps outside this vocabulary. Keep artifact custody, runtime admission and task qualification with their existing owners. No production deployment or real target testing follows from this screen.
+## R5 individual and combined performance
+
+Reproduce the [frozen-host and measurement experiments](docs/rdte/r5-composition.md). Inspect every region and seed. Conditions are frozen for this screen. A successful CI job with a false quality decision preserves a negative result. Do not select or promote any model based on the job conclusion.
+
+Next questions include resolving ambiguous routing with observable inputs, comparison against configured external tools and equal-time controls, and discovery of gaps outside this vocabulary. Keep artifact custody, runtime admission and task qualification with their existing owners. No production deployment or real target testing follows from this screen.

@@ -91,6 +91,29 @@ def losses(net, groups, preserve):
                   for t in group) for group in groups]
 
 
+def diagnose(net, groups):
+    """Post-hoc only. Labels identify winners and never enter candidate inference."""
+    matrix = [[0]*4 for _ in range(4)]
+    oracle = []
+    errors = {"joint": [0., 0.], "preserved": [0., 0.]}
+    for expected, group in enumerate(groups):
+        forced = []
+        for t in group:
+            winner, p = net.route(t.cue)
+            matrix[expected][winner] += 1
+            for name in errors:
+                diff = prediction(net, t.x, t.cue, name == "preserved") - t.target
+                errors[name][int(winner != expected)] += diff*diff
+            # Privileged diagnostic: force the intended row and its original
+            # training denominator even when the candidate would never select it.
+            denom = p[0]+p[1] + (p[expected] if expected >= 2 else 0)
+            value = sum(v*math.tanh(w*t.x + a*t.cue + b)
+                        for w, a, b, v in net.blocks[expected])
+            forced.append((p[expected]*value/denom - t.target)**2)
+        oracle.append(fmean(forced))
+    return dict(counts=matrix, squared_error_by_match_then_mismatch=errors, forced_mse=oracle)
+
+
 def decision(warm, standalone, composed):
     if any(len(row) != 4 or any(not math.isfinite(x) or x < 0 for x in row)
            for row in (warm, standalone, composed)):
@@ -102,7 +125,7 @@ def decision(warm, standalone, composed):
     }
 
 
-def trial(seed):
+def prepare(seed):
     warm = sample(10*seed+1, 128, (0, 1))
     host = Network([expert(seed), expert(seed+1)], [[6., 0.]])
     fit(host, warm, 'live')
@@ -111,11 +134,15 @@ def trial(seed):
     streams = [middle(10*seed+i, i, 128) for i in (2, 3)]
     a, b = [train_one(host, centers, rows, seed+i, i)
             for i, rows in enumerate(streams, 2)]
+    return host, initial, a, b, warm + streams[0] + streams[1]
+
+
+def trial(seed):
+    host, initial, a, b, train = prepare(seed)
     old = sample(10*seed+4, 256, (0, 1))
     groups = [[t for t in old if t.region == i] for i in (0, 1)]
     groups.extend(middle(10*seed+i+3, i, 256) for i in (2, 3))
     test = [t for group in groups for t in group]
-    train = warm + streams[0] + streams[1]
     reference = losses(host, groups, False)
     left = losses(assemble(host, [a]), groups, False)
     right = losses(assemble(host, [b]), groups, False)
@@ -140,7 +167,7 @@ def trial(seed):
         methods[name] = dict(mse=mse, swapped=swapped, gates=gates,
                              quality=all(all(row) for row in gates.values()))
     return dict(seed=seed, host=initial, updates=[a.updates, b.updates], checks=checks,
-                warm=reference, single_a=left, single_b=right, methods=methods,
+                diagnostic=diagnose(both, groups), warm=reference, single_a=left, single_b=right, methods=methods,
                 data=fingerprint([vars(t) for t in train+test]))
 
 
