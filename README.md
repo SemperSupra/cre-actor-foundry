@@ -4,7 +4,9 @@
 
 Start with the [guestless QEMU investigation](docs/rdte/investigation.md). Give the actor a resource goal and withhold the condition. Check selected measurements, numerical diagnosis, abstention controls, independent host observations and cleanup. The rule-based baseline uses two existing sensors. Then run the [derived capacity experiment](docs/rdte/capacity.md) to infer what should be measured from solved examples and reuse the validated program on a fresh machine.
 
-Keep [R8 reliability](docs/rdte/r8.md) and [R12 small transformer training](docs/rdte/r12.md) in parallel. Compare them on their own evidence. The [workflow](.github/workflows/investigation.yml) runs six independent jobs.
+For an unfamiliar reservation rule, [ask for a distinguishing example](docs/rdte/active.md) before requesting measurements. Check the restored controls and the cost of each question.
+
+Keep [R8 reliability](docs/rdte/r8.md) and [R12 small transformer training](docs/rdte/r12.md) in parallel. Compare them on their own evidence. The [workflow](.github/workflows/investigation.yml) runs eight independent jobs.
 
 Authority and continuation: [private CRE Actor Foundry #1](https://github.com/SemperSupra/cre-actor-foundry-private/issues/1). Read [AGENTS.md](AGENTS.md), then [CURRENT_TASK.md](CURRENT_TASK.md).
 
