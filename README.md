@@ -24,6 +24,10 @@ Three affine experts (6 trainable parameters total) with **hard-coded semantic r
 
 An original synthetic register/memory/port VM. Declaratively specified sensors observe instrumented traces; separately hand-authored expected fixtures validate results. Tampered, omitted, spoofed, wrong-target and unsupported-vantage controls must fail closed. No actual QEMU, device execution, model-generated instrumentation or protector bypass is involved.
 
+## R7 hidden failure conditions
+
+[Run the blinded loss, drift and compound experiments](docs/rdte/r7-blind.md). The actor sees one observation at a time. The evaluator retains condition labels and scores every decision and abstention. [Three public jobs](.github/workflows/blind-screen.yml) run the panels independently.
+
 ## R6 selective observation
 
 [Compare the costs of always routing, requesting a fine measurement and withholding an answer](docs/rdte/r6-selective.md). Run `python3 -m cre_foundry.selective`, `python3 -m cre_foundry.selective --stress` and `python3 -m cre_foundry.retry`. Each emits one JSON record per seed. The experiment measures requests to a synthetic VM. It makes no claim about hardware.

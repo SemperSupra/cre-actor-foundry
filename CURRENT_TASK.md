@@ -1,4 +1,4 @@
-# Current Task — R6 selective observation and abstention
+# Current Task — R7 hidden loss and calibration drift
 
 Authority: [CRE Actor Foundry private #1](https://github.com/SemperSupra/cre-actor-foundry-private/issues/1). Read [AGENTS.md](AGENTS.md) and current private [CURRENT_TASK.md](https://github.com/SemperSupra/cre-actor-foundry-private/blob/main/CURRENT_TASK.md); do not duplicate private decision authority.
 
@@ -22,4 +22,8 @@ Reproduce the [frozen-host and measurement experiments](docs/rdte/r5-composition
 
 Read the [decision rules](docs/rdte/r6-selective.md) and [sensor contract](docs/rdte/r6-observation.md). Compare the primary, stress and retry panels against the original per-region limits. Account for all abstentions and failed readings. Inspect `full` and `selective` for each seed separately. A job success establishes execution integrity only.
 
-The next questions are whether the channel bounds survive drift, whether missing readings cluster at hard cases and what real coverage costs. Keep comparisons with configured external tools and equal-time controls distinct. Leave artifact custody, runtime admission and task qualification with their existing owners. No production deployment or real target testing follows from this screen.
+## R7 blind experiments
+
+Read the [blinding protocol](docs/rdte/r7-blind.md) and [fixture definitions](docs/rdte/r7-fixtures.md). Preserve the distinction between an observed measurement and a hidden condition. Check all three panel digests, the per-seed decisions, charged reference attempts and previous regression jobs. Verify residual errors against the timing of the latest available reference without feeding that timing analysis back to the worker.
+
+Leave artifact custody, runtime admission and task qualification with their existing owners. No production deployment or real target testing follows from this screen.

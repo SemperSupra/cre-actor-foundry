@@ -104,3 +104,12 @@ class PolicyTests(unittest.TestCase):
             return first, second, read.call_count
 
         self.assertEqual(replay(None), replay(.081))
+
+    def test_inconsistent_retry_is_not_an_absent_reading(self):
+        p = Policy("paced", CUTS)
+        for followup in (None, None, .02, .10):
+            result = p.step(0., Mock(side_effect=[None, followup]), forbidden)
+        self.assertEqual(result[2], "invalid")
+        read = Mock(side_effect=[None, -.02])
+        self.assertEqual(p.step(0., read, forbidden), (2, 0., "answer"))
+        self.assertEqual(read.call_count, 2)

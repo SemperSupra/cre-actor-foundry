@@ -71,7 +71,7 @@ class Policy:
                 return None, cue, "missing"
             fine, status = self._read(cue, read)
             if self.name in ("paced", "reference"):
-                self.failures.append(status != "ok")
+                self.failures.append(status == "missing")
                 if len(self.failures) == 4 and sum(self.failures) >= 3:
                     self.skip = 3
 
