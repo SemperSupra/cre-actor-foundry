@@ -24,6 +24,10 @@ Three affine experts (6 trainable parameters total) with **hard-coded semantic r
 
 An original synthetic register/memory/port VM. Declaratively specified sensors observe instrumented traces; separately hand-authored expected fixtures validate results. Tampered, omitted, spoofed, wrong-target and unsupported-vantage controls must fail closed. No actual QEMU, device execution, model-generated instrumentation or protector bypass is involved.
 
+## R6 selective observation
+
+[Compare the costs of always routing, requesting a fine measurement and withholding an answer](docs/rdte/r6-selective.md). Run `python3 -m cre_foundry.selective` and `python3 -m cre_foundry.selective --stress`. Each emits one JSON record per seed. The experiment measures requests to a synthetic VM. It makes no claim about hardware.
+
 ## R5 independent composition
 
 [Compare two separately trained specialists on a frozen host](docs/rdte/r5-composition.md). Run `python3 -m cre_foundry.compose` and `python3 -m cre_foundry.precision`. The latter pairs two simulated measurement precisions. Inspect each JSON `quality` result independently of CI success.

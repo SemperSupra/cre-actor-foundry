@@ -5,6 +5,7 @@ import argparse
 import json
 import math
 import os
+import random
 from bisect import bisect_right
 from dataclasses import dataclass
 
@@ -13,6 +14,8 @@ from cre_foundry.observation import Observation
 from cre_foundry.precision import ORDER, calibrate, choose, paired
 
 SEEDS = (1103, 1201, 1301, 1409, 1511)
+STRESS_SEEDS = (1601, 1709, 1801, 1901, 2003, 2111, 2203, 2309, 2411, 2503)
+OUTAGES = {"missing_01": .01, "missing_10": .10}
 POLICIES = ("coarse", "fine", "refuse", "query", "guard")
 COARSE_BAND = .088
 FINE_BAND = .008
@@ -97,7 +100,7 @@ def grade(rows, warm, solo):
                 coarse_fallback=all(all(v) for v in fallback.values()))
 
 
-def trial(seed, count=1024):
+def trial(seed, count=1024, *, stress=False):
     host, original, a, b, training = prepare(seed)
     net = assemble(host, [a, b])
     calibration = paired(10*seed+7, 1024)
@@ -109,14 +112,21 @@ def trial(seed, count=1024):
     solo = warm[:2] + [losses(assemble(host, [m]), tokens, False)[i]
                        for i, m in enumerate((a, b), 2)]
     outcomes, arms = {}, {}
-    for policy in POLICIES:
+    # Same random draw for both outages, independent of the measurement.
+    rng = random.Random(10*seed+9)
+    draw = [rng.random() for _ in range(4*count)] if stress else []
+    policies = POLICIES + tuple(OUTAGES) if stress else POLICIES
+    for policy in policies:
         outcomes[policy] = []
         rows = []
         for i, group in enumerate(test):
             replies, reads = [], 0
             for j, (t, z) in enumerate(group):
-                sensor = Observation(z, i*count+j)
-                replies.append(dispatch(policy, net, t.x, t.cue, coarse, fine, sensor))
+                sample_id = i*count+j
+                lost = policy in OUTAGES and draw[sample_id] < OUTAGES[policy]
+                sensor = Observation(None if lost else z, sample_id)
+                mode = "guard" if policy in OUTAGES else policy
+                replies.append(dispatch(mode, net, t.x, t.cue, coarse, fine, sensor))
                 reads += sensor.calls
             outcomes[policy].append(replies)
             rows.append(summarize(replies, group, outcomes["coarse"][i], reads))
@@ -133,12 +143,21 @@ def trial(seed, count=1024):
                      and counts["fine"] == [count]*4),
         "fine_equivalence": outcomes["query"] == outcomes["fine"],
         "conservation": all(r["n"] == r["answered"] + r["refused"]
-                            and r["refused"] == r["avoided"] + r["withheld"]
-                            and r["unavailable"] == 0
+                            and r["refused"] == r["avoided"] + r["withheld"] + r["unavailable"]
                             for arm in arms.values() for r in arm["rows"]),
+        "clean": all(r["unavailable"] == 0 for k in POLICIES for r in arms[k]["rows"]),
         "full_controls": all(arms[k]["min_coverage"] == 1 for k in ("coarse", "fine", "query")),
     }
-    return dict(schema="selective/v1", seed=seed, n_per_region=count,
+    if stress:
+        for policy, rate in OUTAGES.items():
+            checks[policy] = counts[policy] == requested and all(
+                (result.reason == "read_failed" and result.slot is None and result.value is None)
+                if near(t.cue, fine, COARSE_BAND) and draw[i*count+j] < rate
+                else result == outcomes["guard"][i][j]
+                for i, group in enumerate(test) for j, (t, _) in enumerate(group)
+                for result in [outcomes[policy][i][j]])
+    return dict(schema="selective/v1", panel="stress" if stress else "primary",
+                seed=seed, n_per_region=count,
                 source=os.getenv("SOURCE_HEAD_SHA"), checkout=os.getenv("GITHUB_SHA"),
                 host=original, samples=fingerprint([[(vars(t), z) for t, z in g]
                                                    for g in calibration+test]),
@@ -149,10 +168,12 @@ def trial(seed, count=1024):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, help="run a single seed instead of the full panel")
+    parser.add_argument("--stress", action="store_true", help="smaller panel with nested read failures")
     args = parser.parse_args()
     ok = True
-    for seed in SEEDS if args.seed is None else (args.seed,):
-        result = trial(seed)
+    seeds = STRESS_SEEDS if args.stress else SEEDS
+    for seed in seeds if args.seed is None else (args.seed,):
+        result = trial(seed, 256 if args.stress else 1024, stress=args.stress)
         print(json.dumps(result, sort_keys=True, allow_nan=False, separators=(",", ":")), flush=True)
         ok &= all(result["checks"].values())
     return 0 if ok else 1
