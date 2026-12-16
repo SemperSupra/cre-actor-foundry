@@ -10,10 +10,10 @@ PANELS = ("rotate", "dropout", "mismatch", "restore", "unbounded", "invalid")
 SEED = 2265350283
 
 
-def sequences(panel):
+def sequences(panel, seed):
     if panel not in PANELS:
         raise ValueError(panel)
-    rng = random.Random(SEED)
+    rng = random.Random(seed)
     for _ in range(64):
         domains = rng.sample(range(1000), 4)
         handles = rng.sample(range(10000), 10)
@@ -45,12 +45,12 @@ def sequences(panel):
         yield menu, epochs
 
 
-def evaluate(panel):
+def evaluate(panel, seed=SEED):
     rows = {}
-    for menu, epochs in sequences(panel):
+    for menu, epochs in sequences(panel, seed):
         for cap in (2, 3, 4):
-            for mode in ("adaptive", "fixed", "pr20"):
-                actor = Selector(mode == "adaptive")
+            for mode in ("adaptive", "spread", "fixed", "pr20"):
+                actor = Selector(mode != "fixed", mode == "spread")
                 row = rows.setdefault(f"{mode}-{cap}", Counter(
                     correct=0, wrong=0, unknown=0, reads=0, correct_reads=0,
                     unusable=0, restored=0, available=0))
@@ -93,8 +93,8 @@ def evaluate(panel):
                     if answer == truth:
                         row["correct_reads"] += len(calls)
                         row["restored"] += panel == "restore" and epoch in (5, 10)
-    return dict(panel=panel, seed=SEED, epochs=768, results=rows)
+    return dict(panel=panel, seed=seed, epochs=768, results=rows)
 
 
 if __name__ == "__main__":
-    print(json.dumps(evaluate(sys.argv[1]), sort_keys=True))
+    print(json.dumps([evaluate(sys.argv[1], seed) for seed in (SEED, 483102621)], sort_keys=True))
