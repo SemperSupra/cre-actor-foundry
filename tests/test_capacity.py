@@ -25,6 +25,24 @@ class DerivedMeasurement(unittest.TestCase):
             self.assertEqual(len(out["reuse"]["results"]), 3)
             self.assertEqual(len(out["controls"]), 3)
 
+    def test_reuse_distinguishes_one_sided_substitutes(self):
+        for panel, bad_key in (("gamma", "cpu"), ("delta", "ram_mib")):
+            original = c.transfer
+
+            def substitute(*args):
+                result = original(*args)
+                if len(result["evidence"]) == 2:
+                    result["capacity"] = result["evidence"][bad_key] // args[2][bad_key]
+                return result
+
+            with patch.object(c, "transfer", side_effect=substitute):
+                with self.assertRaisesRegex(ValueError, "transfer failure"):
+                    c.run(panel, fake)
+
+    def test_ambiguous_demo_cannot_authorize_transfer(self):
+        with self.assertRaises(ValueError):
+            c.admit(["min", "floor", "floor"], c.examples(c.BOTH)[:1])
+
     def test_disagreeing_program_and_wrong_answer(self):
         m = fake(3, 64)
         rows = c.examples(c.CPU)

@@ -31,7 +31,7 @@ PANELS = {
         (BOTH, (3, 128), (1, 64), "cpu"),
     ],
 }
-TRANSFER = {"gamma": ((4, 128), (2, 48)), "delta": ((2, 256), (1, 80))}
+TRANSFER = {"gamma": ((4, 128), (1, 48)), "delta": ((2, 256), (1, 80))}
 
 
 def allocation(keys, host, unit):
@@ -78,9 +78,11 @@ def admit(program, rows):
         keys = RAM
     else:
         raise ValueError("outside whole-unit language")
+    possible = {CPU, RAM, BOTH}
     for row in rows:
         unit = dict(cpu=row["unit_cpu"], ram_mib=row["unit_ram_mib"])
-        require(allocation(keys, row, unit) == row["capacity"], "example mismatch")
+        possible = {k for k in possible if allocation(k, row, unit) == row["capacity"]}
+    require(possible == {keys}, "unverified or ambiguous whole-unit calculation")
     return keys
 
 
@@ -189,6 +191,9 @@ def run(panel, factory=Machine):
         for keys, out in zip((CPU, RAM, BOTH), results, strict=True):
             require(out["evidence"] == {k: host[k] for k in keys}
                     and out["capacity"] == allocation(keys, host, unit), "transfer failure")
+        cpu_slots, ram_slots, combined = [r["capacity"] for r in results]
+        require((cpu_slots > ram_slots if panel == "gamma" else cpu_slots < ram_slots)
+                and combined == min(cpu_slots, ram_slots), "nondiscriminating reuse control")
     require(m.retired, "replay retirement")
     return dict(schema="derived.v1", panel=panel, trials=trials, controls=negatives(),
                 reuse=dict(host=host, goal=unit, results=results, retired=m.retired, qemu=m.version),
