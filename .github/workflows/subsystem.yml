@@ -17,7 +17,7 @@ jobs:
       max-parallel: 4
       fail-fast: false
       matrix:
-        panel: [association, E, D, A, B, C, F, G, H]
+        panel: [timing, reset, drift, association, E, D, A, B, C, F, G, H]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -47,6 +47,7 @@ jobs:
           test "$(id -u)" -ne 0
           pattern=test_subsystem.py
           case "$PANEL" in
+            timing|reset|drift) args=(cre_foundry.event_lab "$PANEL"); suite=EventTests; pattern=test_events.py ;;
             association) args=(cre_foundry.association); suite=AssociationTests; pattern=test_association.py ;;
             A|B|C) args=(cre_foundry.corroborate "$PANEL"); suite=ReliabilityTests ;;
             D|H) args=(cre_foundry.projection "$PANEL"); suite=ProjectionTests ;;
