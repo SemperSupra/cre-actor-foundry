@@ -14,13 +14,14 @@ class Policy:
     """One instance per stream. Only an explicit absence permits a retry."""
 
     def __init__(self, name, cuts):
-        if name not in ("guard", "retry", "paced", "reference"):
+        if name not in ("guard", "retry", "paced", "reference", "fast", "fixed", "fast_fixed"):
             raise ValueError("unknown policy")
         if (not isinstance(cuts, (tuple, list)) or len(cuts) != 3
                 or not all(map(_valid, cuts)) or not cuts[0] < cuts[1] < cuts[2]):
             raise ValueError("expected three increasing finite cuts")
         self.name = name
         self.cuts = tuple(cuts)
+        self.cadence = {"reference": 32, "fast": 16, "fixed": 32, "fast_fixed": 16}.get(name)
         self.tick = 0
         self.offsets = (0., 0.)
         self.failures = deque(maxlen=4)
@@ -53,7 +54,7 @@ class Policy:
 
     def step(self, cue, read, reference):
         """Return (slot or None, corrected coarse cue, decision reason)."""
-        if self.name == "reference" and self.tick % 32 == 0:
+        if self.cadence and self.tick % self.cadence == 0:
             self.offsets = self._calibrate(reference)
         self.tick += 1
         if self.offsets is None or not _valid(cue):
@@ -70,7 +71,7 @@ class Policy:
                 self.skip -= 1
                 return None, cue, "missing"
             fine, status = self._read(cue, read)
-            if self.name in ("paced", "reference"):
+            if self.name in ("paced", "reference", "fast"):
                 self.failures.append(status == "missing")
                 if len(self.failures) == 4 and sum(self.failures) >= 3:
                     self.skip = 3

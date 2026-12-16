@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from cre_foundry.observation import Observation
 
 POLICIES = ("guard", "retry", "paced", "reference")
+PHASE_POLICIES = ("reference", "fast", "fixed", "fast_fixed")
 SOURCES = ("observer_policy.py", "observer_worker.py")
 
 
@@ -41,8 +42,9 @@ def validate(message):
 
 def run_actor(policy, cuts, samples, *, audit=None):
     """Send no fixtures, identifiers, outcomes or feedback to the worker."""
-    if policy not in POLICIES:
+    if policy not in POLICIES + PHASE_POLICIES:
         raise ValueError("unknown policy")
+    interval = 16 if policy in ("fast", "fast_fixed") else 32
     tape = hashlib.sha256()
     decisions = []
     with tempfile.TemporaryDirectory() as work:
@@ -70,7 +72,7 @@ def run_actor(policy, cuts, samples, *, audit=None):
                             raise ValueError("missing or oversized worker response")
                         msg = json.loads(raw)
                         if msg == "reference":
-                            if policy != "reference" or i % 32 or refs or attempts:
+                            if policy not in PHASE_POLICIES or i % interval or refs or attempts:
                                 raise ValueError("unexpected calibration request")
                             send([Observation(v, i*4+j)() for j, v in enumerate(sample.reference)])
                             refs = 2
@@ -85,7 +87,7 @@ def run_actor(policy, cuts, samples, *, audit=None):
                             attempts += 1
                         else:
                             slot, cue, why = validate(msg)
-                            if bool(refs) != (policy == "reference" and i % 32 == 0):
+                            if bool(refs) != (policy in PHASE_POLICIES and i % interval == 0):
                                 raise ValueError("missing calibration request")
                             if (why == "missing") != bool(attempts and lost == attempts):
                                 raise ValueError("absence disposition mismatch")
