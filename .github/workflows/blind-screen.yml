@@ -1,0 +1,46 @@
+name: Blinded observation experiments
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'cre_foundry/**'
+      - 'tests/**'
+      - '.github/workflows/blind-screen.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'cre_foundry/**'
+      - 'tests/**'
+      - '.github/workflows/blind-screen.yml'
+permissions:
+  contents: read
+jobs:
+  panel:
+    name: blind / ${{ matrix.panel }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      max-parallel: 3
+      fail-fast: false
+      matrix:
+        panel: [loss, drift, compound]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Check protocol and run isolated decisions
+        env:
+          PANEL: ${{ matrix.panel }}
+          SOURCE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "source=$SOURCE_HEAD_SHA checkout=$GITHUB_SHA cpus=$(nproc)"
+          python3 --version
+          for suite in blind scenarios observer_policy; do
+            python3 -m unittest discover -s tests -p "test_${suite}.py" -v
+          done
+          receipt="$RUNNER_TEMP/$PANEL.jsonl"
+          /usr/bin/time -f 'real=%e user=%U rss_kib=%M' python3 -m cre_foundry.hidden_screen "$PANEL" --output "$receipt"
+          wc -l "$receipt"
+          sha256sum "$receipt"
