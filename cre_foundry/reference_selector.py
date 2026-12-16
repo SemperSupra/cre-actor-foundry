@@ -6,8 +6,9 @@ Only availability and disagreement penalties persist between epochs.
 
 
 class Selector:
-    def __init__(self, adaptive=True):
+    def __init__(self, adaptive=True, spread=False):
         self.adaptive = adaptive
+        self.spread = spread
         self.penalty = {}
 
     def decide(self, epoch, menu, request, budget, max_faults):
@@ -24,6 +25,7 @@ class Selector:
                 break
             if self.adaptive:
                 handle = min(eligible, key=lambda h: (
+                    self.spread and menu[h] in attempted,
                     self.penalty.get(h, 0), menu[h] in attempted))
             else:
                 handle = eligible[0]
