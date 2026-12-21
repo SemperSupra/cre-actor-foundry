@@ -2,10 +2,10 @@ name: Operational fixture qualification
 on:
   pull_request:
     branches: [main]
-    paths: ['cre_foundry/**', 'tests/**', '.github/workflows/gate.yml']
+    paths: ['experiments/pci_assignment/**', 'cre_foundry/**', 'tests/**', '.github/workflows/gate.yml']
   push:
     branches: [main]
-    paths: ['cre_foundry/**', 'tests/**', '.github/workflows/gate.yml']
+    paths: ['experiments/pci_assignment/**', 'cre_foundry/**', 'tests/**', '.github/workflows/gate.yml']
 permissions:
   contents: read
 jobs:
@@ -17,7 +17,7 @@ jobs:
       max-parallel: 4
       fail-fast: false
       matrix:
-        trial: [port, loss, arm, blind]
+        trial: [port, loss, arm, blind, pci]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -61,6 +61,8 @@ jobs:
           test "$(id -u)" -ne 0
           python3 -B -m unittest discover -s tests -p test_idle.py
           out="$RUNNER_TEMP/$TRIAL.json"
-          /usr/bin/time -f 'real=%e user=%U rss_kib=%M' python3 -B -m cre_foundry.gate_lab "$TRIAL" > "$out"
+          module=cre_foundry.gate_lab
+          if [[ "$TRIAL" == pci ]]; then module=experiments.pci_assignment.run; fi
+          /usr/bin/time -f 'real=%e user=%U rss_kib=%M' python3 -B -m "$module" "$TRIAL" > "$out"
           sha256sum "$out"
           echo "RESULT=$(cat "$out")"
