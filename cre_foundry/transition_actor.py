@@ -20,6 +20,14 @@ def step(packet):
         votes[domain] = value
     for bit in (True, False):
         if list(votes.values()).count(bit) >= 2:
+            if not bit and packet.get("confirm_pause"):
+                # Two quiet channels may share a cause. Require the host thread.
+                if "scheduler" not in seen and len(seen) < packet["limit"] and menu["scheduler"] not in votes:
+                    return {"ask": "scheduler"}
+                reply = seen.get("scheduler")
+                if (not reply or reply.get("key") != [session, "scheduler"]
+                        or reply.get("active") is not False):
+                    return {"unknown": "unconfirmed pause"}
             return {"active": bit, "session": session}
     if len(seen) >= packet["limit"]:
         return {"unknown": "budget"}
