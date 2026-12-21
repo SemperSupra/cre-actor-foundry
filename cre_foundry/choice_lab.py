@@ -21,8 +21,9 @@ je unchanged
 movb %al,0x511
 out %al,$0xe9
 unchanged:
+movb 0x504,%bl
 mov $0xfe,%al
-cmpb $2,0x504
+cmpb $2,%bl
 jne enable
 mov $0xff,%al
 enable:
@@ -38,7 +39,7 @@ class Probe(idle_lab.Guest):
     def _fixture(self, root):
         source = idle_lab.SOURCE
         try:
-            idle_lab.SOURCE = source.replace("loop:\n", PATCH)
+            idle_lab.SOURCE = source.replace("0x504", "%bl").replace("loop:\n", PATCH)
             return super()._fixture(root)
         finally:
             idle_lab.SOURCE = source
@@ -133,7 +134,8 @@ def run(panel):
             echo, audit = m.challenge(2*i+2)
             bits, sample = m.timer()
             fence = m._exchange("query-status")
-            require(echo == live and fence["running"] == live and token == m.identity(), "oracle")
+            require(echo == live and fence["running"] == live and token == m.identity(),
+                    ("oracle", i, state, audit, sample, fence, trace, m.identity()))
             require(bits == [state in ("busy","idle"), state=="idle"], (state,sample))
             expected = None if fault in ("cap","missing") else False if fault=="joint" else live
             require(answer.get("running") == expected and ("unknown" in answer)==(expected is None),
