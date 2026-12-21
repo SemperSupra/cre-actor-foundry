@@ -74,7 +74,8 @@ class Guest(Stream):
         image[-16:-11] = bytes.fromhex("ea 00 00 00 f0")
         bios = root / "idle.rom"
         bios.write_bytes(image)
-        return ["-bios", str(bios)]
+        # Route the legacy PIT directly through the PIC on this single CPU.
+        return ["-cpu", "qemu64,-apic", "-machine", "hpet=off", "-bios", str(bios)]
 
     def timer(self):
         def sample():
@@ -162,6 +163,13 @@ def run(panel):
             trace, answer = observe(m, key, fault)
             check, samples = m.timer()
             fence = m._exchange("query-status")
+            if running and not check[0]:
+                for cmd in ("info pic", "info registers"):
+                    m._seq += 1
+                    msg = dict(execute="human-monitor-command", id=m._seq,
+                               arguments={"command-line": cmd})
+                    m._socket.sendall(json.dumps(msg).encode() + b"\\n")
+                    print(m._message(), file=sys.stderr)
             require(fence["running"] == running and check == [running, state == "idle"],
                     (state, samples, fence, trace))
             require(token == m.identity(), "identity")
