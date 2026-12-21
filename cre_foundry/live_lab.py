@@ -120,7 +120,7 @@ def admit(plan, table, paths, goal):
     require(matched == [plan["candidate"]], "projection disagreement")
 
 
-def trial(panel, mode, index, rng):
+def trial(panel, mode, index, rng, traces):
     ids = rng.sample(["d"+str(i) for i in range(100)], 2)
     aliases = dict(zip(("specimen", "other"), ids))
     target = "other" if mode == "decoy" else "specimen"
@@ -180,8 +180,8 @@ def trial(panel, mode, index, rng):
             packet["replies"][kind] = reply
             log.append([kind, before-start, machine._seq-start])
         machine._alive()
-        print("TRACE="+json.dumps(dict(session=key, goal=packet["goal"], ids=ids,
-              fields=paths, evidence=evidence, cap=cap), sort_keys=True), flush=True)
+        traces.append(dict(session=key, goal=packet["goal"], ids=ids,
+              fields=paths, evidence=evidence, cap=cap))
         if action:
             require(action["session"] == key and action["plan"] == plan, "answer identity")
         outcome = "unknown" if not action else "correct" if action["backend"] == aliases[target] else "wrong"
@@ -195,7 +195,8 @@ def trial(panel, mode, index, rng):
 
 def run(panel):
     rng = random.Random(SEED + list(PANELS).index(panel))
-    return dict(panel=panel, seed=SEED, trials=[trial(panel, m, i, rng)
+    traces = []
+    return dict(panel=panel, seed=SEED, traces=traces, trials=[trial(panel, m, i, rng, traces)
                 for i, m in enumerate(PANELS[panel])])
 
 
