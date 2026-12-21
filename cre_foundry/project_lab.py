@@ -51,6 +51,31 @@ def admit(request, binding, mapping, target):
     return request == dict(op="changed",slot=target,binding=binding) and target in mapping
 
 
+def corroborate(m, index):
+    # Independent host read path to the same physical store, after the actor
+    # measurement and before restoration. Never use a delivered change flag.
+    fd = os.open(m._ram, os.O_RDONLY)
+    try:
+        start = time.monotonic_ns()
+        left = os.pread(fd,4,m.offset+4*index)
+        time.sleep(.10)
+        right = os.pread(fd,4,m.offset+4*index)
+        require(len(left)==len(right)==4, "readback")
+        return [index,start,time.monotonic_ns(),left.hex(),right.hex()]
+    finally:
+        os.close(fd)
+
+
+def disposition(decision, trace, witness):
+    if "finding" not in decision:
+        return decision
+    if not witness or witness[2]-witness[1]<90000000 or len(trace)!=4:
+        return {"unknown":"unverified"}
+    if (witness[3]!=witness[4]) != trace[2][3][2]:
+        return {"unknown":"reference conflict"}
+    return decision
+
+
 def run(panel):
     rng = random.Random(SEED+sum(map(ord,panel)))
     cases = CASES[panel][:]
@@ -76,6 +101,7 @@ def run(panel):
             packet = dict(binding=binding,history=[],limit=3 if mode=="budget" else 4)
             trace = []
             installed = None
+            witness = None
             try:
                 while True:
                     decision = actor(packet)
@@ -114,6 +140,8 @@ def run(panel):
                     if mode=="joint" and action=="contrast":
                         # A copied report plus a corrupted projection mimics a shared gate.
                         value = [value[0],value[0],value[0]]
+                    if action=="contrast" and raw is not None:
+                        witness = corroborate(m,target)
                     packet["history"].append(value)
                     trace.append([decision,wire,raw,value])
             finally:
@@ -130,7 +158,9 @@ def run(panel):
                 expected = {"unknown":dict(duplicate="ambiguous",missing="ambiguous",
                             ineffective="ineffective",stuck="restoration",budget="budget").get(mode,"rejected")}
             require(decision==expected,(mode,decision,trace))
-            rows.append(dict(mode=mode, mapping=mapping, binding=binding, trace=trace, answer=decision,
+            final = disposition(decision,trace,witness)
+            require(final==({"unknown":"reference conflict"} if mode=="joint" else expected),"guard")
+            rows.append(dict(final=final,witness=witness,mode=mode, mapping=mapping, binding=binding, trace=trace, answer=decision,
                              clean=clean,cpu=cpu,identity=m.identity(),released=installed is None))
         m._exchange("stop")
         require(not m._exchange("query-status")["running"] and m.events==["RESUME","STOP"],"fence")
