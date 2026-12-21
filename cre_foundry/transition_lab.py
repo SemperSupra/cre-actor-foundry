@@ -11,13 +11,13 @@ import time
 from .lab_machine import Machine
 from .projection import require
 
-SEED = 2400269241
+SEED = 377179634
 PANELS = {
     "cycle": ["clean", "clean", "clean", "clean"],
     "alternate": ["no-status", "no-memory", "shared", "stale"],
     "quiet": ["gate", "gate", "gate", "gate"],
     "outage": ["blackout", "blackout", "budget", "budget"],
-    "bias": ["flip", "flip", "gate-flip", "gate-flip"],
+    "bias": ["flip", "gate-all", "gate-flip", "gate-flip"],
 }
 
 
@@ -95,12 +95,12 @@ def actor(packet):
         return json.loads(r.stdout)
 
 
-def investigate(machine, token, session, mode):
+def investigate(machine, token, session, mode, guard):
     menu = dict(status="monitor", memory="ram", scheduler="host")
     if mode == "shared":
         menu["memory"] = "monitor"
     cap = 2 if mode == "budget" else 3
-    packet = dict(session=session, seen={}, menu=menu, limit=cap)
+    packet = dict(session=session, seen={}, menu=menu, limit=cap, confirm_pause=guard)
     trace = []
     while True:
         require(machine.identity() == token, "process changed")
@@ -115,8 +115,8 @@ def investigate(machine, token, session, mode):
                 mode == "no-memory" and kind == "memory"):
             reply = None
         elif mode == "stale" and kind == "status":
-            reply["key"] = [[session[0], session[1]-1], kind]
-        elif mode in ("flip", "gate-flip") and kind == "status":
+            reply["key"] = [[session[0], session[1]-1, session[2]], kind]
+        elif (mode in ("flip", "gate-flip", "gate-all") and kind == "status") or (mode == "gate-all" and kind == "scheduler"):
             reply["active"] = not value
         trace.append(dict(kind=kind, raw=raw, delivered=reply))
         packet["seen"][kind] = reply
@@ -124,7 +124,7 @@ def investigate(machine, token, session, mode):
 
 def run(panel):
     rng = random.Random(SEED + list(PANELS).index(panel))
-    rows = []
+    rows, guarded = [], []
     with Stream() as m:
         token = m.identity()
         version = m.version
@@ -141,7 +141,7 @@ def run(panel):
             sequence.extend([(state, mode), (state, "restore")])
         sequence.extend([(True, "clean"), (False, "final")])
         for epoch, (wanted, mode) in enumerate(sequence):
-            gate = mode in ("gate", "gate-flip")
+            gate = mode in ("gate", "gate-flip", "gate-all")
             m.gate(gate)
             change = wanted != active
             if change:
@@ -149,31 +149,36 @@ def run(panel):
                 active = wanted
             time.sleep(.04)
             key = [stream, epoch]
-            decision, trace = investigate(m, token, key, mode)
+            order = [False, True]
+            rng.shuffle(order)
+            observed = {g: investigate(m, token, key + [int(g)], mode, g) for g in order}
             require(m.identity() == token, "process changed")
             # Only the grader requests this final event fence.
             fence = m._exchange("query-status")
             require(fence["running"] is wanted, "control did not take effect")
             if change:
                 require(m.events and m.events[-1] == ("RESUME" if wanted else "STOP"), "event")
-            if gate:
-                require(any(t["kind"] == "memory" and t["raw"][0] == t["raw"][1]
-                            for t in trace), "heartbeat did not stop")
-            outcome = ("unknown" if "unknown" in decision else
-                       "correct" if decision["active"] is wanted else "wrong")
-            expected = ("unknown" if mode in ("blackout", "budget") else
-                        "wrong" if mode == "gate-flip" else "correct")
-            require(outcome == expected, (key, mode, trace, decision))
-            rows.append(dict(session=key, mode=mode, state=wanted, gate=gate,
-                             transition=change, decision=decision, outcome=outcome,
-                             event_count=len(m.events), fence=fence["status"], trace=trace,
-                             identity=m.identity()))
+            for guard, dest in ((False, rows), (True, guarded)):
+                decision, trace = observed[guard]
+                if gate:
+                    require(any(t["kind"] == "memory" and t["raw"][0] == t["raw"][1]
+                                for t in trace), "heartbeat did not stop")
+                outcome = ("unknown" if "unknown" in decision else
+                           "correct" if decision["active"] is wanted else "wrong")
+                expected = ("unknown" if mode in ("blackout", "budget") else
+                            "unknown" if guard and mode == "gate-flip" else
+                            "wrong" if mode in ("gate-flip", "gate-all") else "correct")
+                require(outcome == expected, (key, mode, trace, decision))
+                dest.append(dict(session=key+[int(guard)], first=order[0] == guard, mode=mode, state=wanted, gate=gate,
+                                 transition=change, decision=decision, outcome=outcome,
+                                 event_count=len(m.events), fence=fence["status"], trace=trace,
+                                 identity=m.identity()))
         events = list(m.events)
         require(events == ["RESUME" if x["state"] else "STOP" for x in rows if x["transition"]],
                 ("unexpected events", events))
     require(m.retired, "not retired")
     return dict(panel=panel, seed=SEED, version=version, identity=token,
-                events=events, rows=rows, retired=m.retired)
+                events=events, rows=rows, guarded=guarded, retired=m.retired)
 
 
 if __name__ == "__main__":
