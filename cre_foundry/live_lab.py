@@ -131,6 +131,7 @@ def trial(panel, mode, index, rng):
     key = [panel, index + 1, 0]
     packet = dict(goal="storage", ids=ids, session=key, replies={})
     log = []
+    evidence = []
     plan = None
     cap = 2 if mode == "cap" else 3
     with Live(wiring, panel == "scsi") as machine:
@@ -155,14 +156,18 @@ def trial(panel, mode, index, rng):
                 break
             before = machine._seq
             if kind == "table":
-                value = masked(machine._exchange("query-block"), paths, aliases, mode, rng)
+                raw = machine._exchange("query-block")
+                source = {aliases[r["device"]]: r["qdev"] for r in raw if r["device"] in aliases}
+                value = masked(raw, paths, aliases, mode, rng)
             elif kind == "launch":
                 disk = machine.launch("storage")
                 require(disk == target, "launch mapping")
+                source = aliases[disk]
                 value = aliases[opposite if mode in ("joint","all") else disk]
             else:
                 disk = machine.property_read("storage")
                 require(disk == target, ("unexpected QOM binding", disk))
+                source = aliases[disk]
                 value = aliases[opposite if mode == "all" else disk]
             machine._alive()
             reply = dict(session=key, value=value)
@@ -170,9 +175,13 @@ def trial(panel, mode, index, rng):
                 reply = None
             if mode == "stale" and kind == "property":
                 reply["session"] = [panel, index, 0]
+            # Keep source, disclosure and request separate for independent replay.
+            evidence.append(dict(request=action, source=source, delivered=reply))
             packet["replies"][kind] = reply
             log.append([kind, before-start, machine._seq-start])
         machine._alive()
+        print("TRACE="+json.dumps(dict(session=key, goal=packet["goal"], ids=ids,
+              fields=paths, evidence=evidence, cap=cap), sort_keys=True), flush=True)
         if action:
             require(action["session"] == key and action["plan"] == plan, "answer identity")
         outcome = "unknown" if not action else "correct" if action["backend"] == aliases[target] else "wrong"
