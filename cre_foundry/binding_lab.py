@@ -25,7 +25,12 @@ class Rig(NoConsumer):
         return args
 
     def host(self):
-        require(self.verify_host() == {"bytes": 17*MIB, "readonly": False}, "host disk")
+        # A detached backend may keep a read-only descriptor even when
+        # configured writable. Check capacity independently of attachment.
+        self.observed = self.verify_host()
+        require(self.observed["bytes"] == 17*MIB, "host capacity")
+        if "specimen" in self.wiring:
+            require(self.observed["readonly"] is False, "attached access")
         data = Path("/proc", str(self._process.pid), "cmdline").read_bytes()
         result = {}
         for arg in data.decode().split("\0"):
@@ -150,7 +155,7 @@ def run(panel):
                 views["host" if mode == "stale-host" else "block"]["session"] = [index, 0]
             if mode == "shared":
                 views["host"]["domain"] = "qmp-block"
-            row = dict(case=mode, truth=truth, retired=m.retired)
+            row = dict(case=mode, truth=truth, retired=m.retired, specimen=m.observed)
             for label, checked in (("prior", False), ("checked", True)):
                 answer, requests = investigate(key, goal, recipe, views, checked,
                                                2 if mode == "cap" else 3)
