@@ -54,6 +54,8 @@ jmp loop
 irq:
 push %ax
 incl 0x508
+mov $0x49,%al
+out %al,$0xe9
 mov $0x20,%al
 out %al,$0x20
 pop %ax
@@ -75,7 +77,8 @@ class Guest(Stream):
         bios = root / "idle.rom"
         bios.write_bytes(image)
         # Route the legacy PIT directly through the PIC on this single CPU.
-        return ["-cpu", "qemu64,-apic", "-machine", "hpet=off", "-bios", str(bios)]
+        self.port = root / "ticks"
+        return ["-debugcon", "file:" + str(self.port), "-cpu", "qemu64,-apic", "-machine", "hpet=off", "-bios", str(bios)]
 
     def timer(self):
         def sample():
@@ -115,8 +118,8 @@ def schedule(panel):
     return [case for state, fault in pairs for case in ((state, fault), (state, "ok"))]
 
 
-def observe(m, key, fault):
-    domains = dict(status="qmp", work="ram", scheduler="host", timer="ram")
+def observe(m, key, fault, route="ram"):
+    domains = dict(status="qmp", work="ram" if route == "ram" else "port", scheduler="host", timer="ram")
     if fault == "linked":
         domains["timer"] = "qmp"
     packet = dict(key=key, seen={}, limit=4, domains=domains)
@@ -130,7 +133,13 @@ def observe(m, key, fault):
         if name == "scheduler" and fault == "lost":
             raw = item = None
         else:
-            if name == "timer":
+            if name == "work" and route != "ram":
+                # A separate transport shares the same guest IRQ source.
+                left = m.port.stat().st_size
+                time.sleep(.14)
+                raw = [left, m.port.stat().st_size]
+                value = raw[0] != raw[1] and route != "masked"
+            elif name == "timer":
                 value, raw = m.timer()
                 if fault in ("linked", "hidden"):
                     value = [packet["seen"]["status"]["value"]]*2
@@ -161,6 +170,20 @@ def run(panel):
             time.sleep(.15)
             key = [panel + "-" + str(SEED), i]
             trace, answer = observe(m, key, fault)
+            alternatives = {}
+            # Conditional follow-up to negative status only. Keep the four-call
+            # limit per arm. Never classify positive status from IRQ progress.
+            if not trace[0][2]["value"]:
+                for route in (("port", "masked") if fault == "hidden" else ("port",)):
+                    alt_key = key + [route]
+                    extra, verdict = observe(m, alt_key, fault, route)
+                    require(extra[0][2]["value"] is False, "selection changed")
+                    require((extra[1][1][1] > extra[1][1][0]) == running, "IRQ transport")
+                    if fault == "hidden" and route == "port":
+                        require(verdict == {"unknown": "inconclusive"}, verdict)
+                    else:
+                        require(verdict == (dict(answer, key=alt_key) if "key" in answer else answer), verdict)
+                    alternatives[route] = [extra, verdict]
             check, samples = m.timer()
             fence = m._exchange("query-status")
             if running and not check[0]:
@@ -180,7 +203,7 @@ def run(panel):
             require(answer.get("state") == expected and
                     (answer.get("key") == key if expected else "unknown" in answer),
                     (state, fault, trace, answer))
-            rows.append(dict(state=state, fault=fault, trace=trace, answer=answer,
+            rows.append(dict(alternatives=alternatives, state=state, fault=fault, trace=trace, answer=answer,
                              identity=m.identity(), samples=samples, fence=fence["status"],
                              events=len(m.events)))
         events = list(m.events)
