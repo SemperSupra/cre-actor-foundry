@@ -46,6 +46,8 @@ def _observe(proc, ram):
 class Machine:
     """No guest media, external endpoint, running guest or mutable QMP operation."""
 
+    platform = ("qemu-system-x86_64", "q35")
+
     def __init__(self, cpu, ram_mib):
         if (type(cpu) is not int or cpu not in range(1, 5)
                 or type(ram_mib) is not int or ram_mib not in (64, 96, 128, 192, 256)):
@@ -68,11 +70,11 @@ class Machine:
             self._ram = root / "ram"
             self._ram.touch(mode=0o600)
             self._process = subprocess.Popen([
-                "qemu-system-x86_64", "-no-user-config", "-nodefaults",
+                self.platform[0], "-no-user-config", "-nodefaults",
                 "-name", "lab,debug-threads=on", "-S", "-display", "none",
                 "-monitor", "none", "-serial", "none", "-parallel", "none",
                 "-nic", "none", "-accel", "tcg,thread=multi",
-                "-machine", "q35,memory-backend=labram",
+                "-machine", self.platform[1]+",memory-backend=labram",
                 "-smp", str(self.cpu), "-m", str(self.ram_mib),
                 "-object", f"memory-backend-file,id=labram,size={self.ram_mib}M,"
                            f"mem-path={self._ram},share=on",
