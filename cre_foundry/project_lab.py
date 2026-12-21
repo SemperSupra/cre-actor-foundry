@@ -15,7 +15,7 @@ SEED = 457099394
 CASES = {
     "x86": ["copy","common","separate"]*2,
     "arm": ["copy","common","separate"]*2,
-    "controls": ["duplicate","missing","ineffective","stuck","budget","copy"],
+    "controls": ["duplicate","missing","ineffective","stuck","budget","joint","copy"],
     "binding": ["copy","old","wrong-process","wrong-slot","write","common"],
 }
 
@@ -55,7 +55,9 @@ def run(panel):
     rng = random.Random(SEED+sum(map(ord,panel)))
     cases = CASES[panel][:]
     if panel in ("x86","arm"):
-        rng.shuffle(cases)
+        half = cases[:3]
+        rng.shuffle(half)
+        cases = half * 2
     rows = []
     previous = None
     with (Arm() if panel=="arm" else X86()) as m:
@@ -109,6 +111,9 @@ def run(panel):
                             delta = changed(raw)
                             value = [delta[source],delta[source if mode=="copy" else target],
                                      delta[mapping[installed["slot"]]]]
+                    if mode=="joint" and action=="contrast":
+                        # A copied report plus a corrupted projection mimics a shared gate.
+                        value = [value[0],value[0],value[0]]
                     packet["history"].append(value)
                     trace.append([decision,wire,raw,value])
             finally:
@@ -117,7 +122,9 @@ def run(panel):
             _,cpu = m.read("scheduler")
             require(changed(clean)==[True,False,True] and m.identity()==identity and
                     m._exchange("query-status")["running"] and cpu[1]-cpu[0]>=12000000, "cleanup")
-            if mode in ("copy","common","separate"):
+            if mode=="joint":
+                expected = {"finding":"common"}  # retained false attribution
+            elif mode in ("copy","common","separate"):
                 expected = {"finding":mode}
             else:
                 expected = {"unknown":dict(duplicate="ambiguous",missing="ambiguous",
