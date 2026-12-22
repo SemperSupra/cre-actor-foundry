@@ -12,6 +12,7 @@ import sys
 import tempfile
 from experiments.continuity.run import Timer, trace, value, require, read, write, until
 from experiments.window import run as lab
+from experiments.retained.run import call, bound
 
 
 class Witness(Timer):
@@ -81,6 +82,20 @@ def actor(path,packet):
     return json.loads(data)
 
 
+def validate(proposal,original,key,inode,epoch,base):
+    # A withheld readback may veto but cannot supply an answer to the actor.
+    if original is None:
+        return "unknown"
+    raw = bytes.fromhex(original[1][0][1])
+    if not bound(original,key,[inode],[raw.hex()]) or len(raw)!=24:
+        return "unknown"
+    for label,marker,increment in (("quiet",0,0),("omitted",1,0),("stored",1,1)):
+        expected = b"".join(bytes([epoch,marker,(base+i*increment)%256]) for i in range(1,9))
+        if raw==expected and proposal==label:
+            return label
+    return "unknown"
+
+
 def trial(m,path,rng,index,gate,fault,first,budget):
     uid = rng.randrange(1<<50)
     names = rng.sample(range(100,999),3)
@@ -103,6 +118,9 @@ def trial(m,path,rng,index,gate,fault,first,budget):
     write(m,0x531,bytes([index,252]))
     write(m,0x530,b"\x08")
     until(lambda:read(m,0x530,1)==b"\0")
+    key = m.identity()+[uid,index]
+    inode = m.tap.stat().st_ino
+    writer,_ = call(m,"capture",key,[[str(m.tap),start]])
     proof = []
     used = []
     for _ in range(4):
@@ -140,11 +158,19 @@ def trial(m,path,rng,index,gate,fault,first,budget):
         choice = actor(path,packet)
     require(choice[0]=="answer","budget")
     phase = fault.split("-")[1] if fault.startswith("end-") else None
-    receipt = save(db,"end",[uid,choice[1]],phase)
+    reader,original = call(m,"load",key)
+    require(writer!=reader and m.identity()==key[:3],"identity")
+    visible = original
+    if fault=="lost-original":
+        visible = None
+    if fault=="stale-original":
+        visible = [key[:-1]+[index-1],original[1]]
+    disposition = validate(choice[1],visible,key,inode,index,before)
+    receipt = save(db,"end",[uid,disposition],phase)
     if receipt:
         proof.append(receipt)
     cost = sum(catalog[n][1] for n in used)
-    require(cost<=budget and json.loads(load(db,"end"))==[uid,choice[1]],"scope")
+    require(cost<=budget and json.loads(load(db,"end"))==[uid,disposition],"scope")
     with sqlite3.connect(db) as con:
         count = con.execute("SELECT COUNT(*) FROM log").fetchone()[0]
     con.close()
@@ -158,8 +184,10 @@ def trial(m,path,rng,index,gate,fault,first,budget):
     expected = "unknown" if fault in ("stale","missing","conflict","joint","budget") else (
         "omitted" if fault=="all" else truth)
     require(choice[1]==expected,(gate,fault,packet,choice))
+    wanted = "unknown" if fault in ("all","lost-original","stale-original") else expected
+    require(disposition==wanted and disposition in ("unknown",truth),"unsupported disposition")
     return [gate,fault,uid,names,costs,budget,packet["history"],choice[1],cost,wire.hex(),
-            tap.hex(),before,after,proof,count]
+            tap.hex(),before,after,proof,count,original,visible,disposition,[writer,reader]]
 
 
 def run(panel):
@@ -168,7 +196,7 @@ def run(panel):
     cases = {
         "g1":[(g,"clean",f,5) for g in (1,9,3) for f in (0,1)]+[(9,"budget",0,3)],
         "g2":[(1,"joint",f,5) for f in (0,1)]+[(1,"conflict",1,5),(9,"stale",0,5),
-              (3,"missing",0,5),(1,"all",1,5),(9,"clean",1,5)],
+              (3,"missing",0,5),(1,"all",1,5),(1,"lost-original",1,5),(3,"stale-original",0,5),(9,"clean",1,5)],
         "g3":[(9,"read-before",0,5),(3,"read-after",1,5),(1,"end-before",0,5),
               (9,"end-after",1,5),(1,"clean",1,5)]}[panel]
     rng.shuffle(cases)
