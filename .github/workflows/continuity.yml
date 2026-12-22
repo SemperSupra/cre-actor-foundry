@@ -1,0 +1,67 @@
+name: Continuity qualification
+on:
+  pull_request:
+    branches: [main]
+    paths: ['experiments/continuity/**', 'experiments/diagnose/**', 'experiments/retained/**', 'experiments/effect/**', 'experiments/intent/**', 'experiments/window/**', 'cre_foundry/**', 'tests/**', '.github/workflows/continuity.yml']
+  push:
+    branches: [main]
+    paths: ['experiments/continuity/**', 'experiments/diagnose/**', 'experiments/retained/**', 'experiments/effect/**', 'experiments/intent/**', 'experiments/window/**', 'cre_foundry/**', 'tests/**', '.github/workflows/continuity.yml']
+permissions:
+  contents: read
+jobs:
+  experiment:
+    name: continuity / ${{ matrix.trial }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      max-parallel: 4
+      fail-fast: false
+      matrix:
+        trial: [frames, pci, arm]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Identify experiment and checkout
+        env:
+          SOURCE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "source=$SOURCE_HEAD_SHA checkout=$GITHUB_SHA cpus=$(nproc)"
+          python3 --version
+      - name: Provision distribution QEMU
+        run: |
+          set -euo pipefail
+          # Only the distribution repository supplies this dependency.
+          src=/etc/apt/sources.list.d/ubuntu.sources
+          test -s "$src"
+          opts=(-o "Dir::Etc::sourcelist=$src" -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 -o Acquire::https::Timeout=30 -o Acquire::http::Timeout=30)
+          sudo apt-get "${opts[@]}" update -qq
+          if [[ "${{ matrix.trial }}" == arm ]]; then
+            for name in qemu-system-arm binutils-aarch64-linux-gnu; do
+              pkg=$(apt-cache "${opts[@]}" policy "$name" | awk '/Candidate:/ {print $2}')
+              sudo apt-get "${opts[@]}" install -y --no-install-recommends "$name=$pkg"
+            done
+            qemu-system-aarch64 --version
+            sha256sum "$(command -v qemu-system-aarch64)"
+            exit 0
+          fi
+          pkg=$(apt-cache "${opts[@]}" policy qemu-system-x86 | awk '/Candidate:/ {print $2}')
+          test -n "$pkg" && test "$pkg" != "(none)" || exit 1
+          sudo apt-get "${opts[@]}" install -y --no-install-recommends "qemu-system-x86=$pkg"
+          echo "qemu_package=$pkg"
+          qemu-system-x86_64 --version
+          sha256sum "$(command -v qemu-system-x86_64)"
+      - name: Run bounded evidence checks
+        env:
+          TRIAL: ${{ matrix.trial }}
+        run: |
+          set -euo pipefail
+          test "$(id -u)" -ne 0
+          python3 -B -m unittest discover -s tests -p test_idle.py
+          out="$RUNNER_TEMP/$TRIAL.json"
+          module=experiments.continuity.run
+          /usr/bin/time -f 'real=%e user=%U rss_kib=%M' python3 -B -m "$module" "$TRIAL" > "$out"
+          sha256sum "$out"
+          echo "RESULT=$(cat "$out")"
