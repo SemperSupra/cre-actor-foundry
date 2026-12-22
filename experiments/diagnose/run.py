@@ -146,6 +146,20 @@ def interrupt(m):
     return rows
 
 
+def translated(arch,info,blocks):
+    base = 0xf0000 if arch=="x86" else 0
+    code = bytes.fromhex(info["code"])
+    start = info["site"][0][0]
+    end = info["site"][-1][0]+(2 if arch=="x86" else 4)
+    covered = set()
+    for pc,data in blocks:
+        raw = bytes.fromhex(data)
+        if pc<base or code[pc-base:pc-base+len(raw)]!=raw:
+            return False
+        covered.update(range(pc,pc+len(raw)))
+    return set(range(start,end))<=covered
+
+
 def run(arch,moved):
     machine = Timer() if arch=="x86" else Interrupt()
     machine.moved = moved
@@ -156,11 +170,17 @@ def run(arch,moved):
         m._exchange("stop")
         require(identity==m.identity() and not m._exchange("query-status")["running"],"binding")
         log = m.trace.read_text()
-        pcs = {int(x,16) for x in re.findall(r"^0x([0-9a-fA-F]+):",log,re.M)}
-        seen = [pc for pc,op in m.info["site"] if pc in pcs]
-        require(len(seen)==len(m.info["site"]),(seen,m.info["site"],log[-400:]))
+        # On this QEMU build OBJD-T reports a start PC and the entire block.
+        first = m.info["site"][0][0]
+        end = m.info["site"][-1][0]+(2 if arch=="x86" else 4)
+        blocks = sorted({(int(pc,16),data) for pc,data in re.findall(
+            r"^0x([0-9a-fA-F]+):[ \t]*\nOBJD-T: ([0-9a-fA-F]+)$",log,re.M)
+            if int(pc,16)<end and int(pc,16)+len(data)//2>first})
+        require(translated(arch,m.info,blocks),(blocks,log[-600:]))
+        corrupt = [(pc,bytes([int(data[:2],16)^1]).hex()+data[2:]) for pc,data in blocks]
+        require(not translated(arch,m.info,corrupt) and not translated(arch,m.info,[]),"trace controls")
     require(m.retired,"retirement")
-    return dict(m.info,translated=seen,identity=identity,rows=rows,events=m.events,retired=m.retired,qemu=m.version)
+    return dict(m.info,blocks=blocks,identity=identity,rows=rows,events=m.events,retired=m.retired,qemu=m.version)
 
 
 if __name__=="__main__":
