@@ -9,7 +9,7 @@ import time
 from cre_foundry import gate_lab as base
 from cre_foundry.projection import require
 from cre_foundry.transition_lab import Stream
-from .policy import classify, placement
+from .policy import classify_counted, placement
 
 SEED = 19755933
 FRAME = """irq:
@@ -23,9 +23,12 @@ out %al,$0xe9
 movb 0x532,%al
 out %al,$0xe9
 incb 0x532
-movb 0x524,%al
+xor %ah,%ah
+""" + base.IRQ.split("push %ax\n")[1].split("pop %ax")[0].replace(
+    "out %al,$0xe9", "out %al,$0xe9\ninc %ah"
+) + """mov %ah,%al
 out %al,$0xe9
-""" + base.IRQ.split("push %ax\n")[1].split("pop %ax")[0] + """mov $73,%al
+mov $73,%al
 out %al,$0xe9
 decb 0x530
 done:
@@ -126,7 +129,7 @@ def frames():
             if mode=="short":
                 delivered = raw[:-1]
             prior = raw
-            answer = classify(delivered,epoch,gate,[before[k]!=after[k] for k in (0,2)])
+            answer = classify_counted(delivered,epoch,[before[k]!=after[k] for k in (0,2)])
             expected = {"common":"shared stop","separate":"separate","ok":"missing store",
                         "recover":"missing store"}.get(mode,"unknown")
             require(answer==expected and m.identity()==identity,(mode,answer))
