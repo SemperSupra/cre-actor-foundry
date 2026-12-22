@@ -24,7 +24,7 @@ def reference():
     with m:
         token = m.identity()
         m._exchange("cont")
-        for generation,gate in enumerate((1,9),1):
+        for generation,gate in PLAN:
             start = value(m,m.sensor)
             write(m,0x524,bytes([gate]))
             write(m,0x531,bytes([7,252]))
@@ -47,6 +47,17 @@ def decide(current,record,witness):
     return effect
 
 
+# The requested checkpoint comes from this checkout's fixture plan, never the
+# delivered recorder or reference. A different plan requires a different SHA.
+PLAN = ((1,1),(2,9))
+
+
+def requested(current,request,record,witness):
+    if request is None or request[0]!=current or record[1][1]!=request[1]:
+        return None
+    return decide(current,record,witness)
+
+
 def compare():
     authority = json.loads(os.environ["REFERENCE"])
     source = json.loads(os.environ["RECORDER"])
@@ -64,7 +75,13 @@ def compare():
         ("wrong_effect",altered,good),("all_stale",checks[3],[current,1,8])]
     result = [[mode,r,w,decide(current,r,w)] for mode,r,w in cases]
     require([x[3] for x in result]==[0,None,None,None,0,None,None,None,None,8],result)
-    return result
+    request = [current,PLAN[-1][0]]
+    fixed = [[mode,r,w,request,requested(current,request,r,w)] for mode,r,w in cases]
+    first = [current,PLAN[0][0]]
+    for label,q in (("missing_request",None),("stale_request",[stale[0],1]),("first_control",first)):
+        fixed.append([label,checks[3],[current,1,8],q,requested(current,q,checks[3],[current,1,8])])
+    require([x[4] for x in fixed]==[0,None,None,None,0,None,None,None,None,None,None,None,8],fixed)
+    return fixed
 
 
 def pci():
