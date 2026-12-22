@@ -109,7 +109,7 @@ def frames():
     return finish(m,rows)
 
 
-class Virtio(Serial):
+class Virtio(Stream):
     def __init__(self,slots,probe,nonce):
         super().__init__()
         self.slots,self.probe,self.nonce = slots,probe,nonce
