@@ -150,8 +150,8 @@ def trial(m,path,rng,index,gate,fault,first,budget):
         if fault=="all" and field==2:
             answer = [8,0]
         phase = fault.split("-")[1] if fault.startswith("read-") and len(used)==1 else None
-        key = "r"+str(len(used))
-        receipt = save(db,key,[name,stamp,answer],phase)
+        row_key = "r"+str(len(used))
+        receipt = save(db,row_key,[name,stamp,answer],phase)
         if receipt:
             proof.append(receipt)
         packet["history"] = [json.loads(load(db,"r"+str(i+1))) for i in range(len(used))]
