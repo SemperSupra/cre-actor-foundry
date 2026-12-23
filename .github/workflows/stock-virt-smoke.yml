@@ -1,0 +1,85 @@
+name: Stock virt functional smoke
+on:
+  pull_request:
+    branches: [main]
+    paths: ['experiments/stock-virt-smoke/**', '.github/workflows/stock-virt-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    name: stock virt / ${{ matrix.arch }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            emulator: qemu-system-aarch64
+            qemu_package: qemu-system-arm
+            binutils: binutils-aarch64-linux-gnu
+            tools: aarch64-linux-gnu
+            address: '0x40080000'
+            verdict: 'PASS: ARM64 CPU RAM console'
+          - arch: rv64
+            emulator: qemu-system-riscv64
+            qemu_package: qemu-system-misc
+            binutils: binutils-riscv64-linux-gnu
+            tools: riscv64-linux-gnu
+            address: '0x80000000'
+            verdict: 'PASS: RV64 CPU RAM console'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Install stock tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ${{ matrix.qemu_package }} ${{ matrix.binutils }}
+      - name: Build original fixture and run stock QEMU
+        shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
+          EMULATOR: ${{ matrix.emulator }}
+          TOOLS: ${{ matrix.tools }}
+          ADDRESS: ${{ matrix.address }}
+          VERDICT: ${{ matrix.verdict }}
+        run: |
+          set -euo pipefail
+          mkdir -p receipt
+          src="experiments/stock-virt-smoke/$ARCH.S"
+          "$TOOLS-as" -o receipt/guest.o "$src"
+          "$TOOLS-ld" -Ttext="$ADDRESS" -o receipt/guest.elf receipt/guest.o
+          {
+            git rev-parse HEAD
+            "$EMULATOR" --version
+            "$TOOLS-as" --version | head -n 1
+            sha256sum "$src" receipt/guest.elf
+          } | tee receipt/provenance.txt
+          args=()
+          if [[ "$ARCH" == arm64 ]]; then
+            args=(-cpu cortex-a57)
+          else
+            args=(-bios none)
+          fi
+          set +e
+          timeout -s TERM -k 2s 8s "$EMULATOR" -machine virt -accel tcg \
+            -m 128M -smp 1 -display none -monitor none -serial stdio \
+            -nic none -no-reboot "${args[@]}" -kernel receipt/guest.elf \
+            >receipt/serial.txt 2>receipt/stderr.txt
+          rc=$?
+          set -e
+          printf 'host_exit=%s\n' "$rc" | tee receipt/status.txt
+          cat receipt/serial.txt receipt/stderr.txt
+          test "$rc" -eq 124
+          test "$(grep -Fxc "$VERDICT" receipt/serial.txt || true)" -eq 1
+          ! grep -Fq 'FAIL:' receipt/serial.txt
+          printf 'qualification=PASS\n' | tee -a receipt/status.txt
+      - name: Retain public smoke-test receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stock-virt-${{ matrix.arch }}
+          path: receipt/
+          if-no-files-found: warn
+          retention-days: 7
