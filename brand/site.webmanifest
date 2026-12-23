@@ -1,0 +1,18 @@
+{
+  "name": "CRE-actor Foundry",
+  "short_name": "CRE-actor",
+  "theme_color": "#081625",
+  "background_color": "#081625",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
