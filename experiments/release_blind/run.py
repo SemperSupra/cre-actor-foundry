@@ -84,7 +84,7 @@ def ledger(path):
 
 
 def invoke(snapshot,db,key,digest,phase):
-    p = subprocess.run([sys.executable,"-B","-m","experiments.release_blind.run","controller"],
+    p = subprocess.run([sys.executable,"-B","-m","experiments.release_blind.run","--controller"],
                        input=encode([str(snapshot),str(db),key,digest,phase]),
                        text=True,capture_output=True,timeout=10)
     require(not p.stderr,(phase,p.stderr))
@@ -187,7 +187,7 @@ def run(lane,out):
 
 
 if __name__=="__main__":
-    if sys.argv[1]=="controller":
+    if sys.argv[1]=="--controller":
         controller(*json.load(sys.stdin))
     else:
         run(sys.argv[1],Path(sys.argv[2]))
