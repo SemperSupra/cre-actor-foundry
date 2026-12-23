@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="632" height="144" viewBox="0 0 632 144" role="img" aria-label="CRE-actor Foundry">
+<g transform="translate(8 8)"><path d="M108.409 84.708A49 49 0 0 1 68.271 112.814" fill="none" stroke="#00756F" stroke-width="12"/>
+<path d="M59.729 112.814A49 49 0 0 1 19.591 84.708" fill="none" stroke="#00756F" stroke-width="12"/>
+<path d="M16.67 76.682A49 49 0 0 1 16.67 51.318" fill="none" stroke="#00756F" stroke-width="12"/>
+<path d="M19.591 43.292A49 49 0 0 1 59.729 15.186" fill="none" stroke="#00756F" stroke-width="12"/>
+<path d="M68.271 15.186A49 49 0 0 1 108.409 43.292" fill="none" stroke="#00756F" stroke-width="12"/><path d="M88.271 81.634A30 30 0 1 1 88.271 46.366" fill="none" stroke="#081625" stroke-width="8"/><path fill="#D9500D" d="M64 46 82 64 64 82 46 64Z"/></g>
+<g transform="translate(158 20)"><g fill="none" stroke-width="12" stroke="#081625"><path d="M48 6H29C-2 6-2 58 29 58H48M63 64V6H87A14 14 0 0 1 87 34H63M84 34L104 64M161 6H122V58H161M123 32H155"/><path stroke="#D9500D" d="M175 36H206"/><path stroke="#00756F" d="M258 17V64M258 40A19 19 0 1 0 220 40A19 19 0 1 0 258 40M319 21H302C276 21 276 58 302 58H319M339 4V46Q339 58 352 58H359M328 22H358M411 40A19 19 0 1 0 373 40A19 19 0 1 0 411 40M432 64V16M432 40Q432 21 451 21H459"/></g></g>
+<g transform="translate(162 104)" stroke="#081625"><path fill="none" stroke-width="3.2" d="M0 19V1H14M0 10H11M44 10A8 9 0 1 0 28 10A8 9 0 1 0 44 10M59 0V12C59 22 74 22 74 12V0M90 20V1H91L104 19H105V0M122 1V19H128C141 19 141 1 128 1ZM153 20V1H161A5 5 0 0 1 161 11H153M160 11L167 20M181 0L189 11L197 0M189 11V20"/></g>
+</svg>

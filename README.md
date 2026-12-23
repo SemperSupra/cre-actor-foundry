@@ -1,4 +1,12 @@
-# CRE Actor Foundry — public CPU-first workbench
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-dark.svg">
+  <img src="brand/wordmark-light.svg" width="460" alt="CRE-actor Foundry">
+</picture>
+
+# CRE-actor Foundry — public CPU-first workbench
+
+[Brand assets and favicon guide](brand/README.md)
+
 
 ## Unfamiliar subsystem milestone
 
