@@ -1,0 +1,97 @@
+name: Stock virt RAM functional
+on:
+  pull_request:
+    branches: [main]
+    paths: ['experiments/stock-virt-memory/**', '.github/workflows/stock-virt-memory.yml']
+permissions:
+  contents: read
+jobs:
+  memory:
+    name: RAM / ${{ matrix.arch }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            emulator: qemu-system-aarch64
+            qemu_package: qemu-system-arm
+            binutils: binutils-aarch64-linux-gnu
+            tools: aarch64-linux-gnu
+            address: '0x40080000'
+            label: ARM64
+          - arch: rv64
+            emulator: qemu-system-riscv64
+            qemu_package: qemu-system-misc
+            binutils: binutils-riscv64-linux-gnu
+            tools: riscv64-linux-gnu
+            address: '0x80000000'
+            label: RV64
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Install stock tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ${{ matrix.qemu_package }} ${{ matrix.binutils }}
+      - name: Build and verify both declared fixtures
+        shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
+          LABEL: ${{ matrix.label }}
+          EMULATOR: ${{ matrix.emulator }}
+          TOOLS: ${{ matrix.tools }}
+          ADDRESS: ${{ matrix.address }}
+        run: |
+          set -euo pipefail
+          mkdir -p receipt
+          src="experiments/stock-virt-memory/$ARCH.S"
+          {
+            git rev-parse HEAD
+            "$EMULATOR" --version
+            "$TOOLS-as" --version | head -n 1
+            sha256sum "$src"
+          } | tee receipt/provenance.txt
+          args=()
+          if [[ "$ARCH" == arm64 ]]; then
+            args=(-cpu cortex-a57)
+          else
+            args=(-bios none)
+          fi
+          for mode in positive negative; do
+            mkdir -p "receipt/$mode"
+            d="receipt/$mode"
+            if [[ "$mode" == positive ]]; then
+              neg=0
+              expected="PASS: $LABEL RAM patterns 16384"
+            else
+              neg=1
+              expected="FAIL: $LABEL RAM patterns"
+            fi
+            "$TOOLS-as" --defsym NEGATIVE=$neg -o "$d/guest.o" "$src"
+            "$TOOLS-ld" -Ttext="$ADDRESS" -o "$d/guest.elf" "$d/guest.o"
+            sha256sum "$d/guest.elf" | tee "$d/elf.sha256"
+            set +e
+            timeout -s TERM -k 2s 8s "$EMULATOR" -machine virt -accel tcg \
+              -m 128M -smp 1 -display none -monitor none -serial stdio \
+              -nic none -no-reboot "${args[@]}" -kernel "$d/guest.elf" \
+              >"$d/serial.txt" 2>"$d/stderr.txt"
+            rc=$?
+            set -e
+            printf '%s host_exit=%s\n' "$mode" "$rc" | tee "$d/status.txt"
+            cat "$d/serial.txt" "$d/stderr.txt"
+            test "$rc" -eq 124
+            printf '%s\n' "$expected" >"$d/expected.txt"
+            cmp "$d/expected.txt" "$d/serial.txt"
+            printf '%s result=PASS\n' "$mode" | tee -a "$d/status.txt"
+          done
+      - name: Retain original public test receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stock-virt-memory-${{ matrix.arch }}
+          path: receipt/
+          if-no-files-found: warn
+          retention-days: 7
