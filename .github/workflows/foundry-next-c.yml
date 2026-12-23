@@ -1,0 +1,148 @@
+name: Foundry INV-01 and recovery qualification
+on:
+  pull_request:
+    branches: [main]
+    paths: ['experiments/foundry_next_c/**', '.github/workflows/foundry-next-c.yml']
+permissions:
+  contents: read
+jobs:
+  qualification:
+    name: foundry next C / ${{ matrix.lane }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        lane: [inv01, g4c, g5c]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Provision distribution QEMU
+        run: |
+          set -euo pipefail
+          src=/etc/apt/sources.list.d/ubuntu.sources
+          test -s "$src"
+          opts=(-o "Dir::Etc::sourcelist=$src" -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 -o Acquire::https::Timeout=30 -o Acquire::http::Timeout=30)
+          sudo apt-get "${opts[@]}" update -qq
+          pkg=$(apt-cache "${opts[@]}" policy qemu-system-x86 | awk '/Candidate:/ {print $2}')
+          test -n "$pkg" && test "$pkg" != "(none)"
+          sudo apt-get "${opts[@]}" install -y --no-install-recommends "qemu-system-x86=$pkg"
+      - name: Run original synthetic experiment
+        env:
+          LANE: ${{ matrix.lane }}
+          SOURCE_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(id -u)" -ne 0
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p receipt
+          {
+            echo "source=$SOURCE_HEAD_SHA checkout=$GITHUB_SHA run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT"
+            uname -a
+            python3 --version
+            qemu-system-x86_64 --version
+            sha256sum "$(command -v qemu-system-x86_64)" experiments/foundry_next_c/run.py experiments/blind/run.py
+          } > receipt/environment.txt
+          cp experiments/foundry_next_c/run.py receipt/run.py
+          cp experiments/foundry_next_c/verify.py receipt/verify.py
+          cp experiments/blind/run.py receipt/base.py
+          /usr/bin/time -f 'real=%e user=%U rss_kib=%M' -o receipt/resources.txt python3 -B -m experiments.foundry_next_c.run "$LANE" receipt/result.json
+          python3 -B -m experiments.foundry_next_c.verify receipt/result.json | tee receipt/replay.json
+      - name: Preserve original output
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: foundry-next-c-${{ matrix.lane }}
+          path: receipt/
+          if-no-files-found: warn
+          retention-days: 7
+  producer:
+    name: CUST-C original event producer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      digest: ${{ steps.event.outputs.digest }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Provision distribution QEMU
+        run: |
+          set -euo pipefail
+          src=/etc/apt/sources.list.d/ubuntu.sources
+          test -s "$src"
+          opts=(-o "Dir::Etc::sourcelist=$src" -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 -o Acquire::https::Timeout=30 -o Acquire::http::Timeout=30)
+          sudo apt-get "${opts[@]}" update -qq
+          pkg=$(apt-cache "${opts[@]}" policy qemu-system-x86 | awk '/Candidate:/ {print $2}')
+          test -n "$pkg" && test "$pkg" != "(none)"
+          sudo apt-get "${opts[@]}" install -y --no-install-recommends "qemu-system-x86=$pkg"
+      - name: Capture actual guest events
+        id: event
+        env:
+          LANE: cust
+          SOURCE_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(id -u)" -ne 0
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p receipt
+          {
+            echo "source=$SOURCE_HEAD_SHA checkout=$GITHUB_SHA run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT"
+            uname -a
+            python3 --version
+            qemu-system-x86_64 --version
+            sha256sum "$(command -v qemu-system-x86_64)" experiments/foundry_next_c/run.py experiments/blind/run.py
+          } > receipt/environment.txt
+          cp experiments/foundry_next_c/run.py receipt/run.py
+          cp experiments/foundry_next_c/verify.py receipt/verify.py
+          cp experiments/blind/run.py receipt/base.py
+          /usr/bin/time -f 'real=%e user=%U rss_kib=%M' -o receipt/resources.txt python3 -B -m experiments.foundry_next_c.run "$LANE" receipt/result.json
+          python3 -B -m experiments.foundry_next_c.verify receipt/result.json | tee receipt/replay.json
+          echo "digest=$(sha256sum receipt/result.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Preserve original public event data
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: foundry-next-c-cust
+          path: receipt/
+          if-no-files-found: warn
+          retention-days: 7
+  consumers:
+    name: CUST-C separate custody consumer / ${{ matrix.consumer }}
+    needs: producer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        consumer: [a]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: foundry-next-c-cust
+          path: producer-data
+      - name: Verify raw event data without executing archived source
+        env:
+          DIGEST: ${{ needs.producer.outputs.digest }}
+          CONSUMER: ${{ matrix.consumer }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p receipt
+          python3 -B -m experiments.foundry_next_c.verify producer-data/result.json "$DIGEST" "$GITHUB_RUN_ID" "$GITHUB_SHA" | tee receipt/result.json
+          echo "runner=$RUNNER_NAME" >> receipt/environment.txt
+          sha256sum producer-data/result.json > receipt/producer.sha256
+          uname -a >> receipt/environment.txt
+      - name: Preserve consumer verification
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: foundry-next-c-consumer-${{ matrix.consumer }}
+          path: receipt/
+          if-no-files-found: warn
+          retention-days: 7
