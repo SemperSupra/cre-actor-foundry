@@ -1,0 +1,57 @@
+name: Blind release lanes
+on:
+  pull_request:
+    branches: [main]
+    paths: ['experiments/release_blind/**', '.github/workflows/release-blind.yml']
+permissions:
+  contents: read
+jobs:
+  qualification:
+    name: blind release / ${{ matrix.lane }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        lane: [controller, stale, unseen]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Provision distribution QEMU
+        run: |
+          set -euo pipefail
+          src=/etc/apt/sources.list.d/ubuntu.sources
+          test -s "$src"
+          opts=(-o "Dir::Etc::sourcelist=$src" -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 -o Acquire::https::Timeout=30 -o Acquire::http::Timeout=30)
+          sudo apt-get "${opts[@]}" update -qq
+          pkg=$(apt-cache "${opts[@]}" policy qemu-system-x86 | awk '/Candidate:/ {print $2}')
+          test -n "$pkg" && test "$pkg" != "(none)"
+          sudo apt-get "${opts[@]}" install -y --no-install-recommends "qemu-system-x86=$pkg"
+      - name: Run bounded original synthetic IRQ experiment
+        env:
+          LANE: ${{ matrix.lane }}
+          SOURCE_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(id -u)" -ne 0
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p receipt
+          {
+            echo "source=$SOURCE_HEAD_SHA checkout=$GITHUB_SHA run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT"
+            uname -a
+            python3 --version
+            qemu-system-x86_64 --version
+            sha256sum "$(command -v qemu-system-x86_64)" experiments/release_blind/run.py experiments/blind/actor.py
+          } > receipt/environment.txt
+          cp experiments/release_blind/run.py experiments/blind/actor.py receipt/
+          /usr/bin/time -f 'real=%e user=%U rss_kib=%M' -o receipt/resources.txt python3 -B -m experiments.release_blind.run "$LANE" receipt/result.json
+      - name: Preserve original output
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: blind-release-${{ matrix.lane }}
+          path: receipt/
+          if-no-files-found: warn
+          retention-days: 7
