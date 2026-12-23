@@ -1,0 +1,45 @@
+name: Stock virt serial receive
+on:
+  pull_request:
+    branches: [main]
+    paths: ['experiments/stock-virt-input/**', '.github/workflows/stock-virt-input.yml']
+permissions:
+  contents: read
+jobs:
+  receive:
+    name: fixed serial receive / ${{ matrix.arch }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, rv64]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Install stock tools
+        shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          if [[ "$ARCH" == arm64 ]]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends qemu-system-arm binutils-aarch64-linux-gnu
+          else
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends qemu-system-misc binutils-riscv64-linux-gnu
+          fi
+      - name: Execute matching, mismatch and fresh matching repeat
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: python3 -B experiments/stock-virt-input/run.py --arch "$ARCH"
+      - name: Preserve original public receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stock-virt-input-${{ matrix.arch }}
+          path: receipt/
+          if-no-files-found: warn
+          retention-days: 7
