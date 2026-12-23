@@ -1,0 +1,47 @@
+name: Stock virt console DOE pilot
+on:
+  pull_request:
+    branches: [main]
+    paths: ['experiments/stock-virt-console/**', '.github/workflows/stock-virt-console.yml']
+permissions:
+  contents: read
+jobs:
+  console:
+    name: console / ${{ matrix.arch }} / allocation ${{ matrix.allocation }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      max-parallel: 4
+      fail-fast: false
+      matrix:
+        arch: [arm64, rv64]
+        allocation: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Install stock tools
+        shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          if [[ "$ARCH" == arm64 ]]; then
+            sudo apt-get install -y --no-install-recommends qemu-system-arm binutils-aarch64-linux-gnu
+          else
+            sudo apt-get install -y --no-install-recommends qemu-system-misc binutils-riscv64-linux-gnu
+          fi
+      - name: Execute balanced paired stock guest trials
+        env:
+          ARCH: ${{ matrix.arch }}
+          ALLOCATION: ${{ matrix.allocation }}
+        run: python3 -B experiments/stock-virt-console/run.py --arch "$ARCH" --allocation "$ALLOCATION"
+      - name: Retain original public evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: console-${{ matrix.arch }}-allocation-${{ matrix.allocation }}
+          path: receipt/
+          if-no-files-found: warn
+          retention-days: 7
