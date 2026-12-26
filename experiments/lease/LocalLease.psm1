@@ -37,7 +37,7 @@ function Invoke-LocalLease {
      $tmp=Join-Path $dir ([IO.Path]::GetRandomFileName())
      try {
        [IO.File]::WriteAllBytes($tmp,$sealed)
-       if ([IO.File]::Exists($path)) {[IO.File]::Replace($tmp,$path,$null)}
+       if ([IO.File]::Exists($path)) {[IO.File]::Replace($tmp,$path,[System.Management.Automation.Language.NullString]::Value)}
        else {[IO.File]::Move($tmp,$path)}
      } finally {if ([IO.File]::Exists($tmp)) {[IO.File]::Delete($tmp)}}
      $status='ENROLLED'
