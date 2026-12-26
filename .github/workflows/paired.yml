@@ -1,0 +1,42 @@
+name: Paired observation and replay
+on:
+  push:
+    branches: [rdte/paired-replay-v1]
+    paths: ['experiments/paired/**', '.github/workflows/paired.yml']
+permissions:
+  contents: read
+jobs:
+  trial:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - run: python -B experiments/paired/test_pair.py -v
+      - name: Native Windows PowerShell XML and digest round trip
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($PSVersionTable.PSVersion.Major -ne 5) { throw 'Expected Windows PowerShell' }
+          $dir = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString())
+          [void][IO.Directory]::CreateDirectory($dir)
+          $path = Join-Path $dir 'input.xml'
+          try {
+            $value = 'synthetic & test'
+            $xml = '<Fixture><Name>' + [Security.SecurityElement]::Escape($value) + '</Name></Fixture>'
+            [IO.File]::WriteAllText($path,$xml,[Text.UTF8Encoding]::new($false))
+            $digest = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+            if ($digest -cnotmatch '^[A-F0-9]{64}$') { throw 'Digest' }
+            if (([xml][IO.File]::ReadAllText($path)).Fixture.Name -cne $value) { throw 'Round trip' }
+            if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -cne $digest) { throw 'Drift' }
+            Write-Output $PSVersionTable.PSVersion
+          } finally {
+            [IO.File]::Delete($path)
+            [IO.Directory]::Delete($dir)
+          }
