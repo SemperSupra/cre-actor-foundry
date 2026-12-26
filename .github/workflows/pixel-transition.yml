@@ -1,0 +1,23 @@
+name: Transition contract
+on:
+  push:
+    branches: [rdte/pixel-observer-v1]
+    paths: ['experiments/transition/**', '.github/workflows/pixel-transition.yml']
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [powershell, pwsh]
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - shell: ${{ matrix.engine }}
+        run: |
+          $PSVersionTable.PSVersion
+          & ./experiments/transition/Test-Transition.ps1
