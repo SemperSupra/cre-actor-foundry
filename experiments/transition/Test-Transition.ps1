@@ -9,7 +9,7 @@ $observer | Add-Member ScriptMethod At {param($p,$t) return $this.Values[$p]}
 $observer | Add-Member ScriptMethod Still {param($p) return $this.Stable}
 $clock=[pscustomobject]@{ElapsedMilliseconds=0}
 $marks=0..2 | ForEach-Object {[pscustomobject]@{Point=$_;Tile=$_}}
-foreach ($case in 'normal','moved','timeout','lost','mixed','partial') {
+foreach ($case in 'normal','moved','timeout','lost','mixed','partial','lost-anchor','lost-target','after-only','late-generation') {
     $gate=[PixelTrial.Gate]::new()
     $issued=0
     for ($i=0;$i -lt 12;$i++) {
@@ -18,6 +18,12 @@ foreach ($case in 'normal','moved','timeout','lost','mixed','partial') {
         $observer.Stable=$case -ne 'moved'
         $observer.Values=@($true,$true,$false)
         if ($case -eq 'mixed') {$observer.Values=@($true,$true,$true)}
+        if ($i -eq 1) {
+            if ($case -eq 'lost-anchor') {$observer.Values[0]=$false}
+            if ($case -eq 'lost-target') {$observer.Values[1]=$false}
+            if ($case -eq 'after-only') {$observer.Values=@($false,$false,$true)}
+            if ($case -eq 'late-generation') {$gen=2}
+        }
         if ($i -ge 5) {
             if ($case -eq 'lost') {$gen=2}
             if ($case -eq 'normal') {$observer.Values=@($false,$false,$true)}
@@ -28,7 +34,7 @@ foreach ($case in 'normal','moved','timeout','lost','mixed','partial') {
         if ($r -in 'REACQUIRE','UNKNOWN_NO_REPLAY','EFFECT_OBSERVED') {break}
     }
     $final=$gate.End()
-    if ($case -in 'moved','mixed') {
+    if ($case -in 'moved','mixed','lost-anchor','lost-target','after-only','late-generation') {
         if ($r -ne 'REACQUIRE' -or $issued -ne 0) {throw $case}
     } elseif ($case -eq 'normal') {
         if ($final -ne 'EFFECT_OBSERVED' -or $issued -ne 1) {throw $case}
