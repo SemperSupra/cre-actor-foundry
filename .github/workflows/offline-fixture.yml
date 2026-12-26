@@ -1,0 +1,22 @@
+name: Offline browser fixture tools
+on:
+  push:
+    branches: [rdte/pixel-observer-v1]
+    paths: ['.github/workflows/offline-fixture.yml']
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: |
+          npm install --ignore-scripts --no-audit --no-fund --save-exact esbuild-wasm@0.25.12 react@18.3.1 react-dom@18.3.1
+          echo 'import React from "react"; import {createRoot} from "react-dom/client"; createRoot(document.body).render(<main>Trial</main>)' > test.jsx
+          node node_modules/esbuild-wasm/bin/esbuild test.jsx --bundle --outfile=test.js
+          tar czf tools.tar.gz node_modules package-lock.json package.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: offline-fixture-tools
+          path: tools.tar.gz
+          retention-days: 1
