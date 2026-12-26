@@ -17,7 +17,13 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
-      - shell: ${{ matrix.engine }}
+      - if: matrix.engine == 'powershell'
+        shell: powershell
+        run: |
+          $PSVersionTable.PSVersion
+          & ./experiments/transition/Test-Transition.ps1
+      - if: matrix.engine == 'pwsh'
+        shell: pwsh
         run: |
           $PSVersionTable.PSVersion
           & ./experiments/transition/Test-Transition.ps1
