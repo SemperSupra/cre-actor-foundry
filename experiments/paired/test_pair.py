@@ -13,9 +13,10 @@ class Trials(unittest.TestCase):
         for trial in range(3):
             barrier = threading.Barrier(2, timeout=5)
             def actor(i):
-                t = time.monotonic_ns()
+                t = time.perf_counter_ns()
                 barrier.wait()
-                return dict(lane=i, start=t, end=time.monotonic_ns(), value=i*i)
+                time.sleep(0.025)  # Span coarse timer ticks even on older Windows runtimes.
+                return dict(lane=i, start=t, end=time.perf_counter_ns(), value=i*i)
             records, overlaps = measure_pair(actor, (2, 3))
             self.assertTrue(overlaps)
             self.assertEqual([r["value"] for r in records], [4,9])
