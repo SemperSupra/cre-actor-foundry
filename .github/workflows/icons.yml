@@ -1,0 +1,31 @@
+name: Icon proposal trials
+on:
+  push:
+    branches: [rdte/pixel-observer-v1]
+    paths: ['experiments/icons/**', '.github/workflows/icons.yml']
+permissions:
+  contents: read
+jobs:
+  raster:
+    strategy:
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - run: python experiments/icons/challenge.py test
+      - run: python experiments/icons/challenge.py make samples
+      - shell: powershell
+        if: runner.os == 'Windows'
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $files=@(Get-ChildItem samples/*.png)
+          if ($files.Count -ne 32) {throw 'count'}
+          foreach ($file in $files) {
+            $b=[Drawing.Bitmap]::FromFile($file.FullName)
+            if ($b.Width -ne 4*$b.Height) {throw 'aspect'}
+            $b.Dispose()
+          }
