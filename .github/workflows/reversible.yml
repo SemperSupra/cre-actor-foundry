@@ -1,0 +1,20 @@
+name: Reversible label traces
+on:
+  push:
+    branches: [rdte/pixel-observer-v1]
+    paths: ['.github/workflows/reversible.yml']
+permissions:
+  contents: read
+jobs:
+  trace:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - run: python experiments/traces/reversible.py
