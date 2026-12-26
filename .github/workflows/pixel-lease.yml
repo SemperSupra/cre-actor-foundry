@@ -1,0 +1,29 @@
+name: Synthetic local lease lifecycle
+on:
+  push:
+    branches: [rdte/pixel-observer-v1]
+    paths: ['experiments/lease/**', '.github/workflows/pixel-lease.yml']
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [powershell, pwsh]
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - if: matrix.engine == 'powershell'
+        shell: powershell
+        run: |
+          $PSVersionTable.PSVersion
+          & ./experiments/lease/Test-Lease.ps1
+      - if: matrix.engine == 'pwsh'
+        shell: pwsh
+        run: |
+          $PSVersionTable.PSVersion
+          & ./experiments/lease/Test-Lease.ps1
