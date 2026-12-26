@@ -5,6 +5,6 @@ function Read-Transition {
     $hit=$View.At($Target.Point,$Target.Tile)
     $done=$View.At($Post.Point,$Post.Tile)
     $View.Check()
-    if (-not $Sent -and ($done -or -not $View.Still($Target.Point))) {return 'REACQUIRE'}
+    if (-not $Sent -and (-not $ctx -or -not $hit -or $done -or -not $View.Still($Target.Point))) {return 'REACQUIRE'}
     return $Gate.Observe($Generation,$Clock.ElapsedMilliseconds,$true,$ctx,$hit,($done -and -not $ctx))
 }
