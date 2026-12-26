@@ -1,0 +1,20 @@
+name: Rendered observer trials
+on:
+  push:
+    branches: [rdte/pixel-observer-v1]
+    paths: ['experiments/rendered/**', '.github/workflows/rendered.yml']
+permissions:
+  contents: read
+jobs:
+  raster:
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -ReferencedAssemblies System.Drawing -Path @('experiments/pixel/PixelGate.cs','experiments/rendered/RenderTrial.cs')
+          [RenderTrial]::Run()
