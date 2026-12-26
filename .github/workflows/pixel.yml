@@ -1,0 +1,27 @@
+name: Bounded pixel and recovery trials
+on:
+  push:
+    branches: [rdte/pixel-observer-v1]
+    paths: ['experiments/pixel/**', '.github/workflows/pixel.yml']
+permissions:
+  contents: read
+jobs:
+  trials:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+        kind: [pixels, recovery]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - run: dotnet run --project experiments/pixel/Trial.csproj -c Release -- ${{ matrix.kind }}
+      - if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -Path @('experiments/pixel/PixelGate.cs','experiments/pixel/Trial.cs')
+          [Trial]::Main([string[]]@('${{ matrix.kind }}'))
