@@ -1,0 +1,21 @@
+name: Session and edit guard
+on:
+  push:
+    branches: [rdte/pixel-observer-v1]
+    paths: ['.github/workflows/session.yml']
+permissions:
+  contents: read
+jobs:
+  trace:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+        lane: [recovery, edit]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - run: python experiments/traces/session.py ${{ matrix.lane }}
