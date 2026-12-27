@@ -2,7 +2,7 @@ name: Viewer continuity and reversible edit
 on:
   push:
     branches: [rdte/ironrdp-surface]
-    paths: ['experiments/traces/continuity.py','.github/workflows/viewer-continuity.yml']
+    paths: ['tools/surface_summary.py','experiments/traces/continuity.py','.github/workflows/viewer-continuity.yml']
 permissions:
   contents: read
 jobs:
@@ -19,3 +19,4 @@ jobs:
       - run: python experiments/traces/continuity.py
       - run: python experiments/traces/session.py recovery
       - run: python experiments/traces/session.py edit
+      - run: python tools/surface_summary.py --test
