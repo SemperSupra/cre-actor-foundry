@@ -22,7 +22,7 @@ LRESULT CALLBACK record(HWND w,UINT m,WPARAM wp,LPARAM lp) {
 }
 void drain() {
  MSG msg;
- for(int k=0;k<40;k++){
+ for(int k=0;k<4;k++){
   while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)) DispatchMessageW(&msg);
   Sleep(5);
  }
@@ -34,20 +34,21 @@ int main(){
  if(!RegisterClassW(&c))return 3;
  HWND w=CreateWindowExW(0,c.lpszClassName,L"Synthetic contact receiver",WS_POPUP|WS_VISIBLE,20,20,600,420,nullptr,nullptr,c.hInstance,nullptr);
  if(!w||!InitializeTouchInjection(10,TOUCH_FEEDBACK_NONE)){printf("setup %lu\n",GetLastError());return 4;}
+
  drain();
  for(unsigned n:{1u,2u,5u,10u}){
   moved.clear();peak=released=errors=0;
   POINTER_TOUCH_INFO t[10]{};
-  for(unsigned phase=0;phase<3;phase++){
+  for(unsigned phase=0;phase<7;phase++){
    for(unsigned i=0;i<n;i++){
-    auto &p=t[i].pointerInfo;p.pointerType=PT_TOUCH;p.pointerId=i+1;
-    p.ptPixelLocation={LONG(70+50*i),phase?320L:120L};
+    auto &p=t[i].pointerInfo;p.pointerType=PT_TOUCH;p.pointerId=i+1+10*n;
+    p.ptPixelLocation={LONG(70+50*i),LONG(220+20*(phase>5?5:phase))};
     if(WindowFromPoint(p.ptPixelLocation)!=w){puts("No isolated window at test coordinate");return 5;}
-    p.pointerFlags=phase==2?POINTER_FLAG_UP:(POINTER_FLAG_INRANGE|POINTER_FLAG_INCONTACT|(phase?POINTER_FLAG_UPDATE:POINTER_FLAG_DOWN));
+    p.pointerFlags=phase==6?POINTER_FLAG_UP:(POINTER_FLAG_INRANGE|POINTER_FLAG_INCONTACT|(phase?POINTER_FLAG_UPDATE:POINTER_FLAG_DOWN));
    }
    for(int retry=0;!InjectTouchInput(n,t);++retry){
     DWORD err=GetLastError();
-    if(err!=ERROR_TIMEOUT||retry>=4){printf("fixture phase %u error %lu\\n",phase,err);return 6;}
+    if(err!=ERROR_TIMEOUT||retry>=4){printf("fixture phase %u error %lu\n",phase,err);return 6;}
     Sleep(12);
    }
    drain();
