@@ -1,0 +1,21 @@
+name: Test offline build receipts
+on:
+  push:
+    branches: [rdte/viewer-lineage]
+    paths: ['experiments/guard/qualify.py','experiments/guard/trial.py','.github/workflows/offline-qualification.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+        lane: [positive, negative]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - run: python experiments/guard/trial.py ${{ matrix.lane }}
