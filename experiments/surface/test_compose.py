@@ -55,3 +55,21 @@ with tempfile.TemporaryDirectory() as tmp:
     else:raise AssertionError('unreviewed intermediate')
     assert not (root/'reject').exists()
     print('PASS explicit chain, omitted, duplicate, reordered and unreviewed rejects')
+
+    from ancestry import inspect
+    git('checkout','-qb','side',head)
+    git('commit','--allow-empty','-qm','side')
+    side=git('rev-parse','HEAD')
+    git('merge','--no-ff','-qm','merge',latest)
+    both=git('rev-parse','HEAD')
+    git('replace',tip,side)
+    report=inspect(repo,base,head,tip,latest,side,both)
+    assert report['additional']==[hidden] and report['merges']==[both]
+    assert report['nodes'][both]['parents']==[side,latest]
+    assert report['nodes'][tip]['tree']==result['tree']
+    assert git('rev-parse','HEAD')==both
+    for bad in [(base,'HEAD'),(base,tip,tip),(side,latest)]:
+        try:inspect(repo,*bad)
+        except ValueError:continue
+        raise AssertionError('unsafe inventory')
+    print('PASS read-only inventory, hidden node, divergent histories, merge, replacement and rejects')
