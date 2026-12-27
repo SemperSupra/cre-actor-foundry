@@ -45,7 +45,11 @@ int main(){
     if(WindowFromPoint(p.ptPixelLocation)!=w){puts("No isolated window at test coordinate");return 5;}
     p.pointerFlags=phase==2?POINTER_FLAG_UP:(POINTER_FLAG_INRANGE|POINTER_FLAG_INCONTACT|(phase?POINTER_FLAG_UPDATE:POINTER_FLAG_DOWN));
    }
-   if(!InjectTouchInput(n,t)){printf("fixture phase %u error %lu\n",phase,GetLastError());return 6;}
+   for(int retry=0;!InjectTouchInput(n,t);++retry){
+    DWORD err=GetLastError();
+    if(err!=ERROR_TIMEOUT||retry>=4){printf("fixture phase %u error %lu\\n",phase,err);return 6;}
+    Sleep(12);
+   }
    drain();
   }
   printf("requested=%u peak=%u moved=%zu released=%u held=%zu errors=%u\n",n,peak,moved.size(),released,active.size(),errors);
