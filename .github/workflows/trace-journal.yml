@@ -19,5 +19,6 @@ jobs:
         with:
           persist-credentials: false
       - run: python experiments/traces/process_trial.py ${{ matrix.lane }}
+      - run: python experiments/traces/reattach.py ${{ matrix.lane }}
       - run: python experiments/traces/continuity.py
       - run: python experiments/traces/session.py edit
