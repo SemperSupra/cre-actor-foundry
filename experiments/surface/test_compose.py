@@ -35,3 +35,23 @@ with tempfile.TemporaryDirectory() as tmp:
         except ValueError:continue
         raise AssertionError('unsafe composition accepted')
     print('PASS synthetic crates, pinned upstream patch, source isolation and four rejects')
+
+    file=repo/'crates/ironrdp-native-attach/src/main.rs'
+    file.write_text('fn main() { /* revision two */ }')
+    git('commit','-qam','second revision')
+    tip=git('rev-parse','HEAD')
+    result=compose(repo,root/'pair',base,tip,head)
+    assert result['chain']==[base,head,tip] and result['tree']==git('rev-parse','HEAD^{tree}')
+    for pins in [(base,tip),(base,tip,head,head),(base,head,tip)]:
+        try:compose(repo,root/'reject',*pins)
+        except ValueError:continue
+        raise AssertionError('unexpected lineage')
+    git('commit','--allow-empty','-qm','unreviewed')
+    hidden=git('rev-parse','HEAD')
+    git('commit','--allow-empty','-qm','later')
+    latest=git('rev-parse','HEAD')
+    try:compose(repo,root/'reject',base,latest,head,tip)
+    except ValueError:pass
+    else:raise AssertionError('unreviewed intermediate')
+    assert not (root/'reject').exists()
+    print('PASS explicit chain, omitted, duplicate, reordered and unreviewed rejects')
