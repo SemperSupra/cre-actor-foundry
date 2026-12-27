@@ -1,0 +1,32 @@
+name: Instrumented attach build
+on:
+  push:
+    branches: [rdte/ironrdp-surface]
+    paths: ['experiments/surface/**','.github/workflows/surface.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: Devolutions/IronRDP
+          ref: de18d6d59a6f13f2d0f56f8ddd92bf0f4a6fc680
+          path: upstream
+          persist-credentials: false
+      - run: python experiments/surface/apply.py upstream
+      - working-directory: upstream
+        run: cargo test --locked -p ironrdp-agent --lib surface_metrics_test
+      - working-directory: upstream
+        run: cargo build --locked -p ironrdp-agent --bin ironrdp-agent
+      - run: Get-FileHash upstream/target/debug/ironrdp-agent.exe
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: surface-debug
+          path: upstream/target/debug/ironrdp-agent.exe
+          retention-days: 3
