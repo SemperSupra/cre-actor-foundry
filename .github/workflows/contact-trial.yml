@@ -2,7 +2,7 @@ name: Cooperative routing and synthetic contact receiver
 on:
   push:
     branches: [rdte/viewer-lineage]
-    paths: ['experiments/guard/router.rs','experiments/guard/contact_trial.rs','.github/workflows/contact-trial.yml']
+    paths: ['experiments/guard/receiver.cpp','experiments/guard/router.rs','experiments/guard/contact_trial.rs','.github/workflows/contact-trial.yml']
 permissions:
   contents: read
 jobs:
@@ -20,3 +20,15 @@ jobs:
           persist-credentials: false
       - run: rustc --edition 2021 --test -C opt-level=${{ matrix.opt }} experiments/guard/contact_trial.rs -o trial.exe
       - run: ./trial.exe
+  receiver:
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          cl /EHsc /std:c++17 experiments\guard\receiver.cpp user32.lib || exit /b 1
+          receiver.exe
