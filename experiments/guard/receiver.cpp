@@ -43,7 +43,7 @@ int main(){
    unsigned phase=step>n?step-n:0;
    unsigned count=phase?n:step;
    for(unsigned i=0;i<count;i++){
-    auto &p=t[i].pointerInfo;p.pointerType=PT_TOUCH;p.pointerId=i+1;
+    auto &p=t[i].pointerInfo;p.pointerType=PT_TOUCH;p.pointerId=i;
     p.ptPixelLocation={LONG(70+50*i),LONG(220+20*(phase>5?5:phase))};
     if(WindowFromPoint(p.ptPixelLocation)!=w){puts("No isolated window at test coordinate");return 5;}
     p.pointerFlags=phase==6?POINTER_FLAG_UP:(POINTER_FLAG_INRANGE|POINTER_FLAG_INCONTACT|((phase||i+1<count)?POINTER_FLAG_UPDATE:POINTER_FLAG_DOWN));
@@ -56,6 +56,7 @@ int main(){
    drain();
    printf("frame=%u active=%zu moved=%zu\n",step,active.size(),moved.size());
   }
+  for(int wait=0;wait<20 && released<n;wait++)drain();
   printf("requested=%u peak=%u moved=%zu released=%u held=%zu errors=%u\n",n,peak,moved.size(),released,active.size(),errors);
   if(peak!=n||moved.size()!=n||released!=n||!active.empty()||errors)return 7;
  }
