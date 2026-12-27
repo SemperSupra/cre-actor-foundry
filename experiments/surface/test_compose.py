@@ -83,3 +83,13 @@ with tempfile.TemporaryDirectory() as tmp:
     assert receipt['ironrdp-native-attach']['tree']==result['tree']
     assert git('rev-parse','HEAD')==both
     print('PASS split build, exact tips, hash divergence and unchanged source')
+
+    vt=result['tree']
+    dt=git('rev-parse',head+'^{tree}')
+    for pins in [(vt,), (dt,vt), (vt,vt), (dt,dt)]:
+        try:pair.build(repo,repo,root/'mismatch',base,tip,head,'0'*64,'0'*64,*pins)
+        except ValueError:pass
+        else:raise AssertionError('bad tree accepted')
+        assert not (root/'mismatch').exists()
+    assert not pair.build(repo,repo,root/'tree verified',base,tip,head,'0'*64,'0'*64,vt,dt)
+    print('PASS tree preflight, four early refusals and separate binary mismatch')
