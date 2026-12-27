@@ -1,0 +1,21 @@
+name: Viewer continuity and reversible edit
+on:
+  push:
+    branches: [rdte/ironrdp-surface]
+    paths: ['experiments/traces/continuity.py','.github/workflows/viewer-continuity.yml']
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - run: python experiments/traces/continuity.py
+      - run: python experiments/traces/session.py recovery
+      - run: python experiments/traces/session.py edit
