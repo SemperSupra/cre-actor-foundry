@@ -40,3 +40,17 @@ def main(lane):
         assert evaluate(seq,path)==['RECONCILE']+['STOP']*8
         print('PASS',lane,cases,'rejections, reattach, reversible proposal and replay refusal')
 if __name__=='__main__':main(sys.argv[1])
+
+if __name__=='__main__':
+    from evidence import check,flags,numbers,phases
+    rows=[dict(dict.fromkeys(flags,True),stage=s,ms=i*1000,frame=i+1,transport=1,nested=2,view=1+int(i>0),document=4,revision=max(0,i-2),value=1+int(i==3),edits=int(i>=3),undos=int(i==4)) for i,s in enumerate(phases)]
+    assert check(rows) and not check(rows[:-1])
+    keys=flags if sys.argv[1]=='restart' else numbers
+    n=0
+    for i in range(5):
+        for key in keys:
+            assert not check(rows[:i]+[dict(rows[i],**{key:False})]+rows[i+1:])
+            n+=1
+    for i,key,val in [(1,'view',1),(2,'nested',3),(3,'value',1),(4,'revision',1),(4,'value',2),(4,'undos',2),(3,'frame',3),(1,'document',9)]:
+        assert not check(rows[:i]+[dict(rows[i],**{key:val})]+rows[i+1:])
+    print('PASS external receipt consistency,',n,'typed field faults and 8 semantic faults')
