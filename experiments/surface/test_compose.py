@@ -73,3 +73,13 @@ with tempfile.TemporaryDirectory() as tmp:
         except ValueError:continue
         raise AssertionError('unsafe inventory')
     print('PASS read-only inventory, hidden node, divergent histories, merge, replacement and rejects')
+
+    import pair,json
+    # Distinct committed trees. A deliberately wrong digest must prevent admission.
+    assert not pair.build(repo,repo,root/'two tips',base,tip,head,'0'*64,'0'*64)
+    receipt=json.loads((root/'two tips'/'pair.json').read_text())
+    assert receipt['stage']=='review_required'
+    assert receipt['ironrdp-agent']['commit']==head
+    assert receipt['ironrdp-native-attach']['tree']==result['tree']
+    assert git('rev-parse','HEAD')==both
+    print('PASS split build, exact tips, hash divergence and unchanged source')
