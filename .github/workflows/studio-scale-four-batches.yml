@@ -1,0 +1,41 @@
+name: studio-scale-four-batches
+on:
+  push:
+    paths:
+      - .github/workflows/studio-scale-four-batches.yml
+jobs:
+  cedar:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: node experiments/navigation/usability/scale.test.cjs
+  project:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          cd experiments/navigation/usability
+          curl -fLsS --retry 2 -o TASK.csv 'https://raw.githubusercontent.com/EverseDevelopment/Buildings.Historical.Data/862936fe3ae60a1f64bc16570c144164b26fbd2a/Buildings%20Data/building%20a-2/TASK.csv'
+          curl -fLsS --retry 2 -o TASKPRED.csv 'https://raw.githubusercontent.com/EverseDevelopment/Buildings.Historical.Data/862936fe3ae60a1f64bc16570c144164b26fbd2a/Buildings%20Data/building%20a-2/TASKPRED.csv'
+          python project-extract.py TASK.csv TASKPRED.csv project-large.json
+          node corpus.test.cjs project project-large.json
+  figure:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install sympy==1.14.0
+          cd experiments/navigation/usability
+          python figure-extract.py figure-large.json
+          node corpus.test.cjs figure figure-large.json
+  independent:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - run: node experiments/navigation/usability/review-core.cjs
