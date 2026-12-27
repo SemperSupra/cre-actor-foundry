@@ -1,0 +1,26 @@
+name: Isolated viewer composition
+on:
+  push:
+    branches: [rdte/viewer-composition]
+    paths: ['experiments/surface/**','.github/workflows/viewer-compose.yml']
+permissions:
+  contents: read
+jobs:
+  compose:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: Devolutions/IronRDP
+          ref: de18d6d59a6f13f2d0f56f8ddd92bf0f4a6fc680
+          path: base
+          persist-credentials: false
+      - run: python experiments/surface/test_compose.py base/crates/ironrdp-agent/src/attach.rs
