@@ -1,0 +1,21 @@
+name: Synthetic seat handover and contact bounds
+on:
+  push:
+    branches: [rdte/viewer-lineage]
+    paths: ['experiments/guard/ownership.py','.github/workflows/ownership.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+        lane: [handover, bounds]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - run: python experiments/guard/ownership.py ${{ matrix.lane }}
