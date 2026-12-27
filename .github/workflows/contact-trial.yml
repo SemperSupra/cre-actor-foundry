@@ -21,6 +21,10 @@ jobs:
       - run: rustc --edition 2021 --test -C opt-level=${{ matrix.opt }} experiments/guard/contact_trial.rs -o trial.exe
       - run: ./trial.exe
   receiver:
+    strategy:
+      fail-fast: false
+      matrix:
+        replicate: [1, 2, 3]
     runs-on: windows-2025
     timeout-minutes: 5
     steps:
