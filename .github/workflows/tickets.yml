@@ -1,0 +1,22 @@
+name: Revocation under delayed notification
+on:
+  push:
+    branches: [rdte/viewer-lineage]
+    paths: ['experiments/guard/**','.github/workflows/tickets.yml']
+permissions:
+  contents: read
+jobs:
+  guard:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+        opt: [0, 3]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - run: rustc --edition 2021 --test -C opt-level=${{ matrix.opt }} experiments/guard/tickets.rs -o trial.exe
+      - run: ./trial.exe
