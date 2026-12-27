@@ -41,7 +41,7 @@ int main(){
   POINTER_TOUCH_INFO t[10]{};
   for(unsigned phase=0;phase<7;phase++){
    for(unsigned i=0;i<n;i++){
-    auto &p=t[i].pointerInfo;p.pointerType=PT_TOUCH;p.pointerId=i+1+10*n;
+    auto &p=t[i].pointerInfo;p.pointerType=PT_TOUCH;p.pointerId=i+1;
     p.ptPixelLocation={LONG(70+50*i),LONG(220+20*(phase>5?5:phase))};
     if(WindowFromPoint(p.ptPixelLocation)!=w){puts("No isolated window at test coordinate");return 5;}
     p.pointerFlags=phase==6?POINTER_FLAG_UP:(POINTER_FLAG_INRANGE|POINTER_FLAG_INCONTACT|(phase?POINTER_FLAG_UPDATE:POINTER_FLAG_DOWN));
