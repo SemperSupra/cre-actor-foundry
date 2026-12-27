@@ -10,15 +10,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {os: windows-2025, shell: powershell}
-          - {os: windows-2025, shell: pwsh}
-          - {os: ubuntu-24.04, shell: pwsh}
+        os: [windows-2025, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
-      - shell: ${{ matrix.shell }}
-        run: ./experiments/guard/Measure-Stages.ps1 -SelfTest
+      - run: pwsh -NoProfile -File ./experiments/guard/Measure-Stages.ps1 -SelfTest
+      - if: runner.os == 'Windows'
+        run: powershell.exe -NoProfile -File ./experiments/guard/Measure-Stages.ps1 -SelfTest
