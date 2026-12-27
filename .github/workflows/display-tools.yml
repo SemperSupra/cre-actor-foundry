@@ -1,0 +1,26 @@
+name: Private QA browser prerequisites
+on:
+  push:
+    branches: [rdte/pixel-observer-v1]
+    paths: ['.github/workflows/display-tools.yml']
+permissions:
+  contents: read
+jobs:
+  tools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, chromium]
+    steps:
+      - run: |
+          npm install --ignore-scripts --no-audit playwright@1.56.1
+          export PLAYWRIGHT_BROWSERS_PATH="$PWD/browsers"
+          npx playwright install --only-shell ${{ matrix.browser }}
+          tar czf browser.tar.gz node_modules browsers
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ matrix.browser }}
+          path: browser.tar.gz
+          retention-days: 1
