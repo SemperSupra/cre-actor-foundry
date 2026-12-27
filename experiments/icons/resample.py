@@ -10,7 +10,7 @@ def resample(img,w,h,n):
     return b''.join(rows)
 def run(kind):
     ok=bad=miss=decline=0
-    for i in range(2000,2032):
+    for i in range(2000,2032) if len(sys.argv)==2 else range(3504,3536):
         data,key=sample(i)
         w,h=struct.unpack('>II',data[16:24])
         buf=zlib.decompress(data[41:-16])
@@ -27,5 +27,6 @@ def run(kind):
             elif answer==key:ok+=1
             else:bad+=1
     print(kind,'correct picks',ok,'correct abstentions',decline,'missed',miss,'wrong picks',bad)
-    assert bad==0 and decline==64 and ok>=16
+    assert bad==0 and decline==64 and ok==64 and miss==0
 if __name__=='__main__':run(sys.argv[1])
+
