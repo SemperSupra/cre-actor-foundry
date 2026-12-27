@@ -1,0 +1,24 @@
+name: Scaled icon and recovery qualification
+on:
+  push:
+    branches: [rdte/pixel-observer-v1]
+    paths: ['.github/workflows/display-regression.yml','experiments/icons/geometry.py','experiments/icons/resample.py']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+        profile: [scaled, quantized]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - run: python experiments/icons/resample.py ${{ matrix.profile }}
+      - run: python experiments/icons/resample.py ${{ matrix.profile }} fresh
+      - run: python experiments/traces/session.py recovery
+      - run: python experiments/traces/session.py edit
