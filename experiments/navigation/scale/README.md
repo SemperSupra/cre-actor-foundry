@@ -1,0 +1,8 @@
+# Public scale fixture provenance
+
+This experiment contains public factual data and independently generated navigation tests, not private editor code. The exact tested fixture and workflow revision is 648e79f628f8872fa1a86a12fe21be1a1f7efb2e (run 52184674172, four successful jobs).
+
+- project.json: NYC Open Data capital construction phase records (https://data.cityofnewyork.us/resource/2xh6-psuq.json?$limit=1000), raw retrieved snapshot SHA256 55a6845ab788d1818076168be5ad48284e4322dfdd6563bf79ff50a3cb349f9f. 520 of 1000 input records have usable ordered dates; 480 excluded. Group key is derived from building identifier and DSF set, replaced with integers; not a verified count of independent projects. Row fields: group integer, district, phase, actual start, actual or planned end, actual/forecast qualifier, source status. Adjacent within-group edges are derived solely to stress navigation — NOT actual precedence relationships. Fixture SHA256 7f3ae53f9befd0d57a402d87298bbeb2ae02bab4f48046a4d8cf74ea7c2f6da8.
+- figure.json: 192 top-level modules of installed CPython 3.12.16 standard library and 799 deduplicated inter-module absolute static import relationships, extracted by prepare.py (includes conditional imports, not a runtime trace or full architecture). Fixture SHA256 dc28dd6a6a5f2ecca81dc75947dbc0cbd0248251cc7b9ad253dfdd9c0e7ad446.
+
+Test: node experiments/navigation/scale/test.cjs project or figure (Node 22 or compatible). The generator takes a saved raw JSON response as its first argument; run from a scratch directory with scale/ created. The live feed may change; use pinned fixtures for exact replication. Public Linux and Windows matrix tests exercise shared core, not the integrated private Studio UI; no operational or UX readiness assertion.
