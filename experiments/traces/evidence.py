@@ -1,7 +1,7 @@
 """Offline attestation consistency only. No desktop access or input."""
 import json,sys
 phases=['before','reattached','preview','changed','restored']
-flags='attended isolated independent foreground fresh geometry disarmed_on_loss no_replay unpublished'.split()
+flags='attended isolated independent foreground fresh geometry same_control same_app guest_verified nested_verified document_verified disarmed_on_loss no_replay unpublished'.split()
 numbers='ms frame transport nested view document revision value edits undos'.split()
 def check(rows):
     if type(rows)!=list or len(rows)!=5:return False
