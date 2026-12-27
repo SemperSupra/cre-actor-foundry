@@ -20,8 +20,14 @@ def vote(w,h,rgb):
         heights=[len(ys) for x,ys in columns]
         if max(heights)-min(heights)<3:continue
         if any(ys[-1]-ys[0]+1!=len(ys) for x,ys in columns):
-            # A ring has a hole in the middle and solid left/right edges.
-            if abs(heights[0]-heights[-1])<=2:continue
+            # Downsampling can collapse one rim to a single pixel.
+            # Require a centered contiguous hole enclosed by solid columns.
+            holes=[i for i,(_,ys) in enumerate(columns) if ys[-1]-ys[0]+1!=len(ys)]
+            if (0<holes[0]<=n//2<=holes[-1]<n-1 and
+                holes==list(range(holes[0],holes[-1]+1)) and
+                all(sum(b>a+1 for a,b in zip(ys,ys[1:]))==1 and
+                    ys[0]<h//2<ys[-1] and h//2 not in ys
+                    for _,ys in columns[holes[0]:holes[-1]+1])):continue
             return 'X'
         if heights[-1]>heights[0]:continue
         if any(abs(v-(n-i))>2 for i,v in enumerate(heights)):return 'X'
@@ -45,3 +51,4 @@ def trial(start):
     print(start,report)
     if not report['passed']:sys.exit(1)
 if __name__=='__main__':trial(int(sys.argv[1]))
+
