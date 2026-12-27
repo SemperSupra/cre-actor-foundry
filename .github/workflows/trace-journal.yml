@@ -1,0 +1,23 @@
+name: Interruption and duplicate suppression
+on:
+  push:
+    branches: [rdte/viewer-composition]
+    paths: ['experiments/traces/**','.github/workflows/trace-journal.yml']
+permissions:
+  contents: read
+jobs:
+  compose:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+        lane: [identity, restart]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - run: python experiments/traces/journal.py ${{ matrix.lane }}
+      - run: python experiments/traces/continuity.py
+      - run: python experiments/traces/session.py edit
