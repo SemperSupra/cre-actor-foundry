@@ -3,7 +3,7 @@ from pathlib import Path
 import json,sys,hashlib,subprocess,os,re
 from ancestry import inspect
 
-def build(viewrepo,daemonrepo,out,base,view,daemon,expected_view,expected_daemon):
+def build(viewrepo,daemonrepo,out,base,view,daemon,expected_view,expected_daemon,*trees):
     dest=Path(out).resolve()
     sources=[Path(r).resolve() for r in (viewrepo,daemonrepo)]
     if dest.exists() or any(r in dest.parents for r in sources):raise ValueError('fresh sibling required')
@@ -11,6 +11,11 @@ def build(viewrepo,daemonrepo,out,base,view,daemon,expected_view,expected_daemon
     if any(k in env for k in ('GIT_DIR','GIT_WORK_TREE','GIT_INDEX_FILE','GIT_OBJECT_DIRECTORY')):raise ValueError('ambient Git override')
     for s in (expected_view,expected_daemon):
         if not re.fullmatch('[a-fA-F0-9]{64}',s):raise ValueError('expected digest')
+    if trees:
+        if len(trees)!=2:raise ValueError('two trees required')
+        for src,tip,want in zip(sources,[view,daemon],trees):
+            if inspect(src,base,tip)['nodes'][tip]['tree']!=want:
+                raise ValueError('review tree mismatch')
     dest.mkdir()
     report={}
     for src,tip,name,expected in zip(sources,[view,daemon],['ironrdp-native-attach','ironrdp-agent'],[expected_view,expected_daemon]):
@@ -22,6 +27,7 @@ def build(viewrepo,daemonrepo,out,base,view,daemon,expected_view,expected_daemon
         git('init','-q')
         git('fetch','--no-tags','--no-recurse-submodules',str(src),tip)
         git('checkout','--detach',tip)
+        if trees and tree!=trees[len(report)]:raise ValueError('review tree mismatch')
         if git('rev-parse','HEAD')!=tip or git('rev-parse','HEAD^{tree}')!=tree:raise ValueError('checkout')
         target=dest/(name+'-artifacts')
         for action in ('test','build'):
