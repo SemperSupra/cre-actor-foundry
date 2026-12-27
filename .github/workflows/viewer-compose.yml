@@ -1,7 +1,7 @@
 name: Isolated viewer composition
 on:
   push:
-    branches: [rdte/viewer-composition]
+    branches: [rdte/viewer-lineage]
     paths: ['experiments/surface/**','.github/workflows/viewer-compose.yml']
 permissions:
   contents: read
