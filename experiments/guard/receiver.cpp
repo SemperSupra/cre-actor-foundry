@@ -36,22 +36,25 @@ int main(){
  if(!w||!InitializeTouchInjection(10,TOUCH_FEEDBACK_NONE)){printf("setup %lu\n",GetLastError());return 4;}
 
  drain();
- for(unsigned n:{1u,2u,5u,10u}){
+ for(unsigned n:{10u,5u,2u,1u}){
   moved.clear();peak=released=errors=0;
   POINTER_TOUCH_INFO t[10]{};
-  for(unsigned phase=0;phase<7;phase++){
-   for(unsigned i=0;i<n;i++){
+  for(unsigned step=1;step<=n+6;step++){
+   unsigned phase=step>n?step-n:0;
+   unsigned count=phase?n:step;
+   for(unsigned i=0;i<count;i++){
     auto &p=t[i].pointerInfo;p.pointerType=PT_TOUCH;p.pointerId=i+1;
     p.ptPixelLocation={LONG(70+50*i),LONG(220+20*(phase>5?5:phase))};
     if(WindowFromPoint(p.ptPixelLocation)!=w){puts("No isolated window at test coordinate");return 5;}
-    p.pointerFlags=phase==6?POINTER_FLAG_UP:(POINTER_FLAG_INRANGE|POINTER_FLAG_INCONTACT|(phase?POINTER_FLAG_UPDATE:POINTER_FLAG_DOWN));
+    p.pointerFlags=phase==6?POINTER_FLAG_UP:(POINTER_FLAG_INRANGE|POINTER_FLAG_INCONTACT|((phase||i+1<count)?POINTER_FLAG_UPDATE:POINTER_FLAG_DOWN));
    }
-   for(int retry=0;!InjectTouchInput(n,t);++retry){
+   for(int retry=0;!InjectTouchInput(count,t);++retry){
     DWORD err=GetLastError();
     if(err!=ERROR_TIMEOUT||retry>=4){printf("fixture phase %u error %lu\n",phase,err);return 6;}
     Sleep(12);
    }
    drain();
+   printf("frame=%u active=%zu moved=%zu\n",step,active.size(),moved.size());
   }
   printf("requested=%u peak=%u moved=%zu released=%u held=%zu errors=%u\n",n,peak,moved.size(),released,active.size(),errors);
   if(peak!=n||moved.size()!=n||released!=n||!active.empty()||errors)return 7;
