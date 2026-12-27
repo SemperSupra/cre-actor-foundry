@@ -1,0 +1,21 @@
+name: Navigation scale study
+on:
+  push:
+    branches: [rdte/viewer-lineage]
+    paths: ['experiments/navigation/scale/**','.github/workflows/navigation-scale.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+        fixture: [project, figure]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - run: node experiments/navigation/scale/test.cjs ${{ matrix.fixture }}
