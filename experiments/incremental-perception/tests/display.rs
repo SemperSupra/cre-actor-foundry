@@ -67,3 +67,16 @@ fn layers_and_ties(){
  assert_eq!(h.render(Layer::Dominant,0).unwrap(),[0x888888,2]);
  h.retire();assert!(h.render(layer,30).is_none());
 }
+#[test]
+fn continuity(){
+ use incremental_perception::display::Monitor;
+ let mut m=Monitor::default();
+ m.sample(2,1,1,0,None);assert!(m.image().is_none());
+ m.sample(2,1,2,100,Some(&[1,2]));assert!(m.image().is_some());
+ m.sample(2,1,4,110,Some(&[1,2]));assert!(m.image().is_none());
+ m.sample(2,1,5,120,Some(&[1,2]));assert!(m.image().is_some());
+ m.sample(1,1,6,130,Some(&[1,2]));assert!(m.image().is_none());
+ m.sample(1,1,7,5000,Some(&[1]));assert!(m.image().is_none());
+ m.sample(1,1,8,5080,Some(&[1]));m.cycle();assert!(m.image().is_some());
+ m.clear();assert!(m.image().is_none());
+}

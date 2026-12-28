@@ -126,3 +126,41 @@ impl History {
         Some(out)
     }
 }
+
+/// Sample on delivery, account the preceding image only after its duration is known.
+pub struct Monitor {
+    layer: Layer,
+    previous: Option<(usize,usize,u64,u64)>,
+    history: Option<History>,
+    ticks:u64,
+    pub half:u32,
+}
+impl Default for Monitor{
+    fn default()->Self{Self{layer:Layer::Minute,previous:None,history:None,ticks:0,half:30}}
+}
+impl Monitor{
+    pub fn clear(&mut self){
+        if let Some(h)=self.history.as_mut(){h.retire()}
+        self.history=None;self.previous=None;self.ticks=0;
+    }
+    pub fn cycle(&mut self){self.layer=self.layer.next()}
+    pub fn layer(&self)->Layer{self.layer}
+    pub fn image(&self)->Option<(usize,usize,Vec<u32>)>{
+        let h=self.history.as_ref()?;
+        Some((h.width,h.height,h.render(self.layer,self.half)?))
+    }
+    pub fn sample(&mut self,w:usize,h:usize,number:u64,now_ms:u64,prior:Option<&[u32]>){
+        let old=self.previous.take();
+        if let (Some((a,b,n,then)),Some(pixels))=(old,prior){
+            let span=now_ms.saturating_sub(then);
+            if w==a && h==b && n.checked_add(1)==Some(number) && (1..=2000).contains(&span){
+                if self.history.is_none(){self.history=History::new(0,w,h)}
+                if self.history.as_mut().is_some_and(|s|s.observe(0,self.ticks,pixels,span as u32)){
+                    self.ticks+=1;
+                    self.previous=Some((w,h,number,now_ms));return
+                }
+            }
+        }
+        self.clear();self.previous=Some((w,h,number,now_ms));
+    }
+}

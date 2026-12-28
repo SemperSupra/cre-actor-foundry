@@ -1,7 +1,7 @@
 name: Incremental image comparison
 on:
   push:
-    branches: [rdte/display-layers-54]
+    branches: [rdte/display-monitor-54]
     paths: [.github/workflows/incremental-perception.yml, 'experiments/incremental-perception/**']
 permissions:
   contents: read
