@@ -10,3 +10,7 @@ path = "lib.rs"
 [[bin]]
 name = "compare"
 path = "compare.rs"
+
+[[bin]]
+name = "ocr_fixture"
+path = "ocr_fixture.rs"
