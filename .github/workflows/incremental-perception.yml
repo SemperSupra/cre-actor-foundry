@@ -1,7 +1,7 @@
 name: Incremental image comparison
 on:
   push:
-    branches: [rdte/incremental-perception-37]
+    branches: [rdte/scoped-perception-38]
     paths: [.github/workflows/incremental-perception.yml, 'experiments/incremental-perception/**']
 permissions:
   contents: read

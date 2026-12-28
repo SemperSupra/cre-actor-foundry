@@ -5,6 +5,11 @@ from bench import render,corpus,ocr
 data=list(corpus())
 result=subprocess.run(['target/release/ocr_fixture'],input=b''.join(render(v).tobytes() for v,_ in data),capture_output=True,check=True)
 observations={int(i):json.loads(rows) for i,rows in (line.split(' ',1) for line in result.stdout.decode().splitlines())}
+expected={i:list(range(len(values))) if rows is None else sorted(rows)
+          for i,(values,rows) in enumerate(data) if rows is None or rows}
+assert observations==expected,(observations,expected)
+assert len(result.stdout.splitlines())==len(expected)
+print("SCOPE_SELECTION frames=25 selected=",sum(map(len,expected.values())))
 state=['']*12
 pixels=0
 for i,(truth,_) in enumerate(data):

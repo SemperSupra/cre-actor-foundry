@@ -1,6 +1,8 @@
 //! Ordered RGB updates and bounded analysis of the affected tiles.
 //! An error invalidates observation until a new full image is supplied.
 mod frame;
+mod scopes;
+pub use scopes::{changed_scopes, Format};
 pub use frame::{Frame, Op};
 const TILE: usize = 32;
 
