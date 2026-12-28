@@ -29,6 +29,15 @@ impl Frame {
         Ok(Self { width, height, bytes: pixels, last: 0 })
     }
 
+    pub fn replace(&mut self, seq:u64, bytes:Vec<u8>) -> Result<(), &'static str> {
+        if bytes.len()!=self.bytes.len() || self.last.checked_add(1)!=Some(seq) {
+            return Err("invalid full replacement");
+        }
+        self.bytes=bytes;
+        self.last=seq;
+        Ok(())
+    }
+
     pub fn pixels(&self) -> &[u8] {
         &self.bytes
     }

@@ -27,6 +27,8 @@ fn run(name:&str,w:usize,h:usize,scroll:bool) {
                 origin[left..left+w*3].copy_from_slice(&bytes[row*w*3..(row+1)*w*3]);
             }
         }
+        let mut owned=if name=="owned" {Some(origin.clone())} else {None};
+        let words:Vec<_>=if name=="words" {bytes.chunks_exact(3).map(|p|u32::from_be_bytes([0,p[0],p[1],p[2]])).collect()} else {vec![]};
         for which in [i%2,1-i%2] {
             let start=Instant::now();
             let elapsed=if which==0 {
@@ -34,7 +36,15 @@ fn run(name:&str,w:usize,h:usize,scroll:bool) {
                 black_box(&full);
                 start.elapsed()
             } else {
-                let regions=p.update(i as u64,black_box(&batch)).unwrap();
+                let regions=if let Some(rgb)=owned.take() {
+                    p.replace(i as u64,black_box(rgb)).unwrap();
+                    if i>8 {area+=N;}
+                    &[][..]
+                } else if name=="words" {
+                    p.update_words(i as u64,[W,H],[x,y,x+w-1,y+h-1],black_box(&words)).unwrap()
+                } else {
+                    p.update(i as u64,black_box(&batch)).unwrap()
+                };
                 let elapsed=start.elapsed();
                 if i>8 {area+=regions.iter().map(|r|r.w*r.h).sum::<usize>();}
                 elapsed
@@ -53,7 +63,9 @@ fn main(){
     run("idle",0,0,false);
     run("caret",2,22,false);
     run("field",240,64,false);
+    run("words",240,64,false);
     run("panel",640,360,false);
     run("scroll",W,32,true);
     run("redraw",W,H,false);
+    run("owned",W,H,false);
 }
