@@ -16,6 +16,7 @@ class LocalCheck : Form {
 
     LocalCheck() {
         Text="Synthetic sample"; Width=440; Height=180;
+        state.TextChanged += delegate { state.AccessibleName=state.Text; };
         Controls.Add(state); Controls.Add(test);
         test.Click += delegate {
             if(armedEpoch==epoch && writer!=null && armedName==writer) writes++;
@@ -27,18 +28,19 @@ class LocalCheck : Form {
         epoch++; writer=null; candidate=null; held.Clear();
         left=right=-1; state.Text="Paused"; test.Enabled=false;
     }
+    void Unknown() { ResetState(); state.Text="Unknown"; }
     int BeginChoice(string name) {
         ResetState(); candidate=name; state.Text="Waiting for "+name; return epoch;
     }
     void TimeAt(long now) {
         if(now<last || (left>=0 && now-left>=100) || (right>=0 && now-right>=100))
-            ResetState();
+            Unknown();
         last=Math.Max(last,now);
     }
     void Report(int version,int lane,string name,bool clear,long now) {
         TimeAt(now);
         if(version!=epoch || candidate==null) return;
-        if(!clear || name!=candidate || (lane!=0 && lane!=1)) {ResetState();return;}
+        if(!clear || name!=candidate || (lane!=0 && lane!=1)) {Unknown();return;}
         if(lane==0) left=now; else right=now;
         if(left>=0 && right>=0) {
             writer=candidate; state.Text="Selected "+writer; test.Enabled=true;
@@ -82,9 +84,48 @@ class LocalCheck : Form {
             Report(third,0,"A",true,t+5);
             Report(third,1,"A",true,t+5);
             TimeAt(t+4);
-            Check(!test.Enabled && state.Text=="Paused");
+            Check(!test.Enabled && state.Text=="Unknown");
         }
         Console.WriteLine("QUEUE stale={0} untagged={1} checks={2} samples={3}",queued,rejected,checks,writes);
+    }
+    void CheckLoss() {
+        long t=last+500;
+        int a=BeginChoice("Automatic");
+        Report(a,0,"Automatic",true,t);
+        Report(a,1,"Automatic",true,t+100);
+        Check(state.Text=="Unknown" && !test.Enabled);
+        for(int pass=0;pass<2;pass++) {
+            int old=BeginChoice("Automatic");
+            Report(old,0,"Automatic",true,t+200);
+            if(pass==1) Report(old,1,"Automatic",true,t+200);
+            int next=BeginChoice("Human");
+            Report(old,1,"Automatic",true,t+200);
+            Check(!test.Enabled && state.Text=="Waiting for Human");
+            Report(next,0,"Human",true,t+200);
+            Report(next,1,"Human",true,t+200);
+            Check(state.Text=="Selected Human" && test.Enabled);
+            Check(state.Visible && state.AccessibilityObject.Name==state.Text);
+        }
+        ResetState();
+        Check(state.Text=="Paused" && !test.Enabled);
+        last=0;
+        var clock=Stopwatch.StartNew();
+        int version=BeginChoice("Human");
+        Report(version,0,"Human",true,0);
+        Report(version,1,"Human",true,0);
+        using(var timer=new System.Windows.Forms.Timer()) {
+            timer.Interval=15;
+            timer.Tick+=delegate {TimeAt(clock.ElapsedMilliseconds);};
+            timer.Start();
+            while(test.Enabled && clock.ElapsedMilliseconds<3000) {
+                Application.DoEvents();
+                System.Threading.Thread.Sleep(3);
+            }
+            timer.Stop();
+        }
+        Check(clock.ElapsedMilliseconds>=100 && clock.ElapsedMilliseconds<3000);
+        Check(!test.Enabled && state.Text=="Unknown" && state.AccessibilityObject.Name=="Unknown");
+        Console.WriteLine("LOSS idle_ms={0} checks={1} accessible={2}",clock.ElapsedMilliseconds,checks,state.AccessibilityObject.Name);
     }
     void RunChecks() {
         Show(); Application.DoEvents();
@@ -111,20 +152,20 @@ class LocalCheck : Form {
             Check(writes==2*i+2);
             Report(b,i%2,"B",true,t+99);
             Sample(b,"B",t+100);
-            Check(!test.Enabled && state.Text=="Paused" && writes==2*i+2);
+            Check(!test.Enabled && state.Text=="Unknown" && writes==2*i+2);
             int c=BeginChoice("C");
             Report(c,0,"C",true,t+101);
             Report(c,1,"C",false,t+102);
-            Check(state.Text=="Paused" && !test.Enabled);
+            Check(state.Text=="Unknown" && !test.Enabled);
             int d=BeginChoice("D");
             Report(d,0,"D",true,t+103);
             Report(d,1,"C",true,t+104);
-            Check(state.Text=="Paused" && !test.Enabled);
+            Check(state.Text=="Unknown" && !test.Enabled);
             Application.DoEvents();
         }
         Console.WriteLine("LOCAL checks={0} samples={1} cycles=100 peak_bytes={2}",checks,writes,Process.GetCurrentProcess().PeakWorkingSet64);
     }
     [STAThread] static void Main() {
-        using(var form=new LocalCheck()) { form.RunChecks(); form.QueueChecks(); }
+        using(var form=new LocalCheck()) { form.RunChecks(); form.QueueChecks(); form.CheckLoss(); }
     }
 }
