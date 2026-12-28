@@ -1,0 +1,23 @@
+name: Synthetic table reader checks
+on:
+  push:
+    branches: [rdte/table-readback-33]
+    paths: [.github/workflows/table-readback.yml]
+permissions:
+  contents: read
+jobs:
+  controls:
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - shell: powershell
+        run: |
+          $PSVersionTable.PSVersion
+          powershell.exe -NoProfile -NonInteractive -File experiments/Read-Tables.ps1 -SelfTest
+          if ($LASTEXITCODE -ne 0) { throw 'Mock failed' }
+          powershell.exe -NoProfile -NonInteractive -File experiments/Read-Tables.ps1
+          if ($LASTEXITCODE -eq 0) { throw 'Missing opt-in accepted' }
+          exit 0
