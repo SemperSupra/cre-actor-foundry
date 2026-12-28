@@ -8,6 +8,8 @@ class LocalCheck : Form {
     readonly Label state = new Label { Dock=DockStyle.Top, Height=42 };
     readonly Button test = new Button { Dock=DockStyle.Bottom, Text="Sample" };
     readonly HashSet<string> held = new HashSet<string>();
+    bool retired;
+    readonly int[] seen=new int[2];
     int epoch, writes, checks, queued, rejected;
     int armedEpoch=-1;
     string armedName;
@@ -25,28 +27,38 @@ class LocalCheck : Form {
         ResetState();
     }
     void ResetState() {
-        epoch++; writer=null; candidate=null; held.Clear();
+        if(epoch==int.MaxValue) retired=true;
+        else epoch++;
+        seen[0]=seen[1]=0;
+        writer=null; candidate=null; held.Clear();
         left=right=-1; state.Text="Paused"; test.Enabled=false;
     }
     void Unknown() { ResetState(); state.Text="Unknown"; }
     int BeginChoice(string name) {
-        ResetState(); candidate=name; state.Text="Waiting for "+name; return epoch;
+        if(retired || IsDisposed) return -1;
+        ResetState();
+        if(retired) {state.Text="Unknown";return -1;}
+        candidate=name; state.Text="Waiting for "+name; return epoch;
     }
     void TimeAt(long now) {
         if(now<last || (left>=0 && now-left>=100) || (right>=0 && now-right>=100))
             Unknown();
         last=Math.Max(last,now);
     }
-    void Report(int version,int lane,string name,bool clear,long now) {
+    void Report(int version,int lane,string name,bool clear,long now,int seq=1) {
+        if(retired || IsDisposed) return;
         TimeAt(now);
         if(version!=epoch || candidate==null) return;
         if(!clear || name!=candidate || (lane!=0 && lane!=1)) {Unknown();return;}
+        if(seen[lane]==int.MaxValue || seq!=seen[lane]+1) {Unknown();return;}
+        seen[lane]=seq;
         if(lane==0) left=now; else right=now;
         if(left>=0 && right>=0) {
             writer=candidate; state.Text="Selected "+writer; test.Enabled=true;
         }
     }
     void Sample(int version,string name,long now) {
+        if(retired || IsDisposed) return;
         TimeAt(now);
         if(version!=epoch || writer==null || writer!=name) return;
         armedEpoch=version; armedName=name;
@@ -127,6 +139,43 @@ class LocalCheck : Form {
         Check(!test.Enabled && state.Text=="Unknown" && state.AccessibilityObject.Name=="Unknown");
         Console.WriteLine("LOSS idle_ms={0} checks={1} accessible={2}",clock.ElapsedMilliseconds,checks,state.AccessibilityObject.Name);
     }
+    protected override void OnFormClosed(FormClosedEventArgs e) {
+        retired=true; ResetState(); base.OnFormClosed(e);
+    }
+    void Lifecycle() {
+        long t=last+1000;
+        for(int lane=0;lane<2;lane++) {
+            for(int phase=0;phase<3;phase++) {
+                int v=BeginChoice("A");
+                Report(v,lane,"A",true,t);
+                if(phase>0) Report(v,1-lane,"A",true,t);
+                if(phase==2) Report(v,lane,"A",true,t+1,2);
+                Report(v,lane,"A",true,t+2,1);
+                Check(!test.Enabled && state.Text=="Unknown");
+                t+=10;
+            }
+        }
+        int prior=BeginChoice("A");
+        Report(prior,0,"A",true,t);
+        Report(prior,1,"B",true,t);
+        Check(state.Text=="Unknown" && !test.Enabled);
+        epoch=int.MaxValue-1;
+        int final=BeginChoice("A");
+        Check(final==int.MaxValue);
+        Check(BeginChoice("B")==-1 && retired && !test.Enabled);
+        Report(final,0,"A",true,t);
+        Check(!test.Enabled && writer==null && state.Text=="Unknown");
+        using(var other=new LocalCheck()) {
+            other.Show(); Application.DoEvents();
+            int v=other.BeginChoice("C");
+            other.Report(v,0,"C",true,0);
+            other.Close();
+            other.Report(v,1,"C",true,1);
+            other.Sample(v,"C",2);
+            Check(other.retired && other.IsDisposed && other.writes==0 && other.writer==null);
+        }
+        Console.WriteLine("LIFECYCLE duplicate_replay=6 conflict=1 wrap=held close=held checks={0}",checks);
+    }
     void RunChecks() {
         Show(); Application.DoEvents();
         Check(IsHandleCreated && state.IsHandleCreated && test.IsHandleCreated);
@@ -150,7 +199,7 @@ class LocalCheck : Form {
             Check(writes==2*i+1 && state.Text=="Selected B");
             Sample(b,"B",t);
             Check(writes==2*i+2);
-            Report(b,i%2,"B",true,t+99);
+            Report(b,i%2,"B",true,t+99,2);
             Sample(b,"B",t+100);
             Check(!test.Enabled && state.Text=="Unknown" && writes==2*i+2);
             int c=BeginChoice("C");
@@ -166,6 +215,6 @@ class LocalCheck : Form {
         Console.WriteLine("LOCAL checks={0} samples={1} cycles=100 peak_bytes={2}",checks,writes,Process.GetCurrentProcess().PeakWorkingSet64);
     }
     [STAThread] static void Main() {
-        using(var form=new LocalCheck()) { form.RunChecks(); form.QueueChecks(); form.CheckLoss(); }
+        using(var form=new LocalCheck()) { form.RunChecks(); form.QueueChecks(); form.CheckLoss(); form.Lifecycle(); }
     }
 }
