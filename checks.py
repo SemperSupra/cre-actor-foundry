@@ -49,12 +49,21 @@ def workbook(negative):
         seed = seed.replace('table:formula="of:=SUM([.A1:.B1])"', '')
     with tempfile.TemporaryDirectory() as d:
         root = Path(d)
-        source = root/'sample.fods'
-        source.write_text(seed, encoding='utf8')
+        source = root/'sample.ods'
+        mime = 'application/vnd.oasis.opendocument.spreadsheet'
+        with ZipFile(source,'w') as archive:
+            archive.writestr('mimetype',mime)
+            archive.writestr('content.xml',seed.replace('office:document','office:document-content'))
+            archive.writestr('META-INF/manifest.xml',f"""<manifest:manifest
+ xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3">
+ <manifest:file-entry manifest:full-path="/" manifest:media-type="{mime}"/>
+ <manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>
+ </manifest:manifest>""")
         for ext in ('xls', 'xlsx'):
             original = source.read_bytes()
             subprocess.run(['libreoffice', '-env:UserInstallation='+(root/'profile').as_uri(),
-                            '--headless', '--convert-to', ext, '--outdir', d, str(source)],
+                            '--headless', '--convert-to', 'xls:MS Excel 97' if ext=='xls' else 'xlsx',
+                            '--outdir', d, str(source)],
                            check=True, timeout=90)
             assert source.read_bytes() == original
             source = source.with_suffix('.'+ext)
