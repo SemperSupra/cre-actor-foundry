@@ -1,5 +1,5 @@
 //! Offline fixed-size synthetic fixture. Emits PGM files for OCR checks.
-use incremental_perception::{Perception, Region, Format, changed_scopes};
+use incremental_perception::{Perception, Region, Format, LayoutMemory};
 use std::io::{self, Read, Write};
 fn main() -> io::Result<()> {
     let (w,h)=(960usize,576usize);
@@ -9,11 +9,19 @@ fn main() -> io::Result<()> {
     let rgb=gray.iter().flat_map(|&v|[v,v,v]).collect();
     let mut p=Perception::new(w,h,rgb).unwrap();
     let scopes:Vec<_>=(0..12).map(|row|Region{x:0,y:row*48,w,h:48}).collect();
+    let mut memory=LayoutMemory::new(1,[w,h],Format::Gray8,scopes,32).unwrap();
     let mut count=0;
     for seq in 0..25u64 {
         if seq>0 { input.read_exact(&mut gray)?; }
         let previous=(seq>0).then(||p.image().unwrap().1);
-        let ids=changed_scopes(w,h,Format::Gray8,previous,&gray,&scopes).unwrap();
+        // These synthetic rows have stable layout identities. Actual OCR is
+        // performed independently on each requested row in the Python verifier.
+        let mut ids=Vec::new();
+        let hints=memory.observe(1,seq,previous,&gray,|row,_| {
+            ids.push(row);
+            Some(row as u64)
+        }).unwrap();
+        assert!(hints.iter().enumerate().all(|(i,h)|h.unwrap().key==i as u64));
         if seq>0 {
             let mut rows=Vec::new();
             for &row in &ids {

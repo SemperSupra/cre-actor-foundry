@@ -2,6 +2,8 @@
 //! An error invalidates observation until a new full image is supplied.
 mod frame;
 mod scopes;
+mod memory;
+pub use memory::{LayoutMemory, Hint};
 pub use scopes::{changed_scopes, Format};
 pub use frame::{Frame, Op};
 const TILE: usize = 32;
