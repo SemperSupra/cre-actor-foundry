@@ -8,14 +8,19 @@ class LocalCheck : Form {
     readonly Label state = new Label { Dock=DockStyle.Top, Height=42 };
     readonly Button test = new Button { Dock=DockStyle.Bottom, Text="Sample" };
     readonly HashSet<string> held = new HashSet<string>();
-    int epoch, writes, checks;
+    int epoch, writes, checks, queued, rejected;
+    int armedEpoch=-1;
+    string armedName;
     string writer, candidate;
     long left, right, last;
 
     LocalCheck() {
         Text="Synthetic sample"; Width=440; Height=180;
         Controls.Add(state); Controls.Add(test);
-        test.Click += delegate { writes++; };
+        test.Click += delegate {
+            if(armedEpoch==epoch && writer!=null && armedName==writer) writes++;
+            else rejected++;
+        };
         ResetState();
     }
     void ResetState() {
@@ -41,10 +46,45 @@ class LocalCheck : Form {
     }
     void Sample(int version,string name,long now) {
         TimeAt(now);
-        if(version==epoch && writer!=null && writer==name) test.PerformClick();
+        if(version!=epoch || writer==null || writer!=name) return;
+        armedEpoch=version; armedName=name;
+        try { test.PerformClick(); }
+        finally { armedEpoch=-1; armedName=null; }
     }
     void Check(bool good) {
         checks++; if(!good) throw new Exception("check "+checks);
+    }
+    void QueueChecks() {
+        for(int i=0;i<100;i++) {
+            long t=60000+i*500;
+            int first=BeginChoice("A");
+            Report(first,0,"A",true,t);
+            Report(first,1,"A",true,t);
+            int before=writes;
+            // Deliberately delay the old callback until the next grant is active.
+            BeginInvoke(new MethodInvoker(delegate { queued++; Sample(first,"A",t); }));
+            string next=i%2==0?"A":"B";
+            int second=BeginChoice(next);
+            Report(second,1,next,true,t);
+            Report(second,0,next,true,t);
+            Application.DoEvents();
+            Check(queued==i+1 && writes==before && state.Text=="Selected "+next);
+            test.PerformClick();
+            Check(rejected==i+1 && writes==before);
+            BeginInvoke(new MethodInvoker(delegate { Sample(second,next,t+1); }));
+            Application.DoEvents();
+            Check(writes==before+1);
+            BeginInvoke(new MethodInvoker(delegate { Sample(second,next,t+2); }));
+            ResetState();
+            Application.DoEvents();
+            Check(writes==before+1 && !test.Enabled && state.Text=="Paused");
+            int third=BeginChoice("A");
+            Report(third,0,"A",true,t+5);
+            Report(third,1,"A",true,t+5);
+            TimeAt(t+4);
+            Check(!test.Enabled && state.Text=="Paused");
+        }
+        Console.WriteLine("QUEUE stale={0} untagged={1} checks={2} samples={3}",queued,rejected,checks,writes);
     }
     void RunChecks() {
         Show(); Application.DoEvents();
@@ -85,6 +125,6 @@ class LocalCheck : Form {
         Console.WriteLine("LOCAL checks={0} samples={1} cycles=100 peak_bytes={2}",checks,writes,Process.GetCurrentProcess().PeakWorkingSet64);
     }
     [STAThread] static void Main() {
-        using(var form=new LocalCheck()) { form.RunChecks(); }
+        using(var form=new LocalCheck()) { form.RunChecks(); form.QueueChecks(); }
     }
 }
