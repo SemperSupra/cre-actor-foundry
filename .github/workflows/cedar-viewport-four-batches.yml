@@ -1,0 +1,19 @@
+name: cedar-viewport-four-batches
+on:
+  push:
+    paths:
+      - .github/workflows/cedar-viewport-four-batches.yml
+jobs:
+  qualify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+        batch: [figure_viewport, project_window, timeline-window, cluster]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node experiments/navigation/viewport/${{ matrix.batch }}.test.cjs
