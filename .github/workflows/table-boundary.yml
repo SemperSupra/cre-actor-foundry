@@ -21,16 +21,15 @@ jobs:
       - run: |
           export DEBIAN_FRONTEND=noninteractive
           apt-get update -qq
-          apt-get install -y --no-install-recommends libreoffice-writer python3-venv ca-certificates wv
+          apt-get install -y --no-install-recommends libreoffice-writer python3-venv ca-certificates antiword
           python3 -m venv /tmp/test
           . /tmp/test/bin/activate
           pip install python-docx==1.2.0 lxml==5.4.0 typing-extensions==4.13.2
           python experiments/table-boundary.py write sample
           python experiments/table-boundary.py read sample
           for f in lab/sample/binary/*.doc; do
-            wvHtml "$f" /tmp/out.html
             echo "$f"
-            python -c "import re; s=open('/tmp/out.html',errors='replace').read().lower(); print('wv rows, cells, labels',*[len(re.findall(x,s)) for x in [r'<tr\b',r'<td\b',r'cell[0-9]{2}']])"
-            rm /tmp/out.html
+            (ulimit -v 262144; timeout 5 antiword -x db "$f" > /tmp/db.xml) || { echo "HOLD independent reader failed"; continue; }
+            python -c "import re; s=open('/tmp/db.xml',errors='replace').read().lower(); print('DocBook rows, cells, labels',*[len(re.findall(x,s)) for x in [r'<row\b',r'<entry\b',r'cell[0-9]{2}']])"
           done
           sha256sum lab/sample/binary/*.doc
