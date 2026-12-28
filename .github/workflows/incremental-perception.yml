@@ -1,0 +1,28 @@
+name: Incremental image comparison
+on:
+  push:
+    branches: [rdte/incremental-perception-37]
+    paths: [.github/workflows/incremental-perception.yml, 'experiments/incremental-perception/**']
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - shell: bash
+        working-directory: experiments/incremental-perception
+        run: |
+          set -eu
+          rustup toolchain install 1.94.0 --profile minimal
+          rustc +1.94.0 -Vv
+          cargo +1.94.0 test --offline
+          cargo +1.94.0 test --release --offline
+          cargo +1.94.0 run --release --offline --bin compare
