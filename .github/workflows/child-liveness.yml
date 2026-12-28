@@ -1,0 +1,20 @@
+name: Offline child process liveness
+on:
+  push:
+    branches: [rdte/child-liveness-34]
+    paths: [.github/workflows/child-liveness.yml]
+permissions:
+  contents: read
+jobs:
+  liveness:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python -B experiments/child-liveness.py
