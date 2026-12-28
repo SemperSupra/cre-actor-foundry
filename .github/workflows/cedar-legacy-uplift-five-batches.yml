@@ -1,0 +1,44 @@
+name: cedar-legacy-uplift-five-batches
+on:
+  push:
+    paths:
+      - .github/workflows/cedar-legacy-uplift-five-batches.yml
+permissions:
+  contents: read
+jobs:
+  qualify:
+    strategy:
+      fail-fast: false
+      matrix:
+        batch: [legacy_probe, loss_oracle, native_neutral, embodiment-browser, uplift_contract]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    defaults:
+      run:
+        working-directory: experiments/document-uplift/wave31
+    steps:
+      - uses: actions/checkout@v4
+      - if: matrix.batch == 'embodiment-browser'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - if: matrix.batch == 'embodiment-browser'
+        run: |
+          npm install --no-save playwright@1.58.2
+          npx playwright install --with-deps chromium firefox webkit
+          node embodiment-browser.test.cjs
+      - if: matrix.batch == 'loss_oracle'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress
+          python -B test_loss_oracle.py
+          python loss_oracle.py --out synthetic-loss-receipt
+      - if: always() && matrix.batch == 'loss_oracle'
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-loss-receipt
+          path: experiments/document-uplift/wave31/synthetic-loss-receipt/report.json
+          if-no-files-found: warn
+          retention-days: 7
+      - if: matrix.batch != 'loss_oracle' && matrix.batch != 'embodiment-browser'
+        run: python -B test_${{ matrix.batch }}.py
