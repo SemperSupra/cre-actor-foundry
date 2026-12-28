@@ -1,0 +1,28 @@
+name: Offline display freshness tests
+on:
+  push:
+    branches: [rdte/display-freshness-35]
+    paths: [.github/workflows/display-freshness.yml, experiments/freshness.rs]
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - shell: bash
+        run: |
+          set -eu
+          rustup toolchain install 1.94.0 --profile minimal
+          rustc +1.94.0 -Vv
+          rustc +1.94.0 --edition 2021 -D warnings --test experiments/freshness.rs -o checks.exe
+          ./checks.exe --test-threads=1
+          rustc +1.94.0 --edition 2021 -D warnings -O --test experiments/freshness.rs -o optimized.exe
+          ./optimized.exe --test-threads=4
