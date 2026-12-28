@@ -8,6 +8,8 @@ class LocalCheck : Form {
     readonly Label state = new Label { Dock=DockStyle.Top, Height=42 };
     readonly Button test = new Button { Dock=DockStyle.Bottom, Text="Sample" };
     readonly HashSet<string> held = new HashSet<string>();
+    readonly Button take = new Button { Dock=DockStyle.Bottom, Text="Take control", AccessibleName="Take control" };
+    bool humanPending;
     bool retired;
     readonly int[] seen=new int[2];
     int epoch, writes, checks, queued, rejected;
@@ -19,7 +21,12 @@ class LocalCheck : Form {
     LocalCheck() {
         Text="Synthetic sample"; Width=440; Height=180;
         state.TextChanged += delegate { state.AccessibleName=state.Text; };
-        Controls.Add(state); Controls.Add(test);
+        Controls.Add(state); Controls.Add(test); Controls.Add(take);
+        take.Click += delegate {
+            if (retired || IsDisposed) return;
+            int request=BeginChoice("Human");
+            humanPending=request>=0;
+        };
         test.Click += delegate {
             if(armedEpoch==epoch && writer!=null && armedName==writer) writes++;
             else rejected++;
@@ -30,12 +37,12 @@ class LocalCheck : Form {
         if(epoch==int.MaxValue) retired=true;
         else epoch++;
         seen[0]=seen[1]=0;
-        writer=null; candidate=null; held.Clear();
+        humanPending=false; writer=null; candidate=null; held.Clear();
         left=right=-1; state.Text="Paused"; test.Enabled=false;
     }
     void Unknown() { ResetState(); state.Text="Unknown"; }
     int BeginChoice(string name) {
-        if(retired || IsDisposed) return -1;
+        if(retired || IsDisposed || (humanPending && name!="Human")) return -1;
         ResetState();
         if(retired) {state.Text="Unknown";return -1;}
         candidate=name; state.Text="Waiting for "+name; return epoch;
@@ -142,6 +149,53 @@ class LocalCheck : Form {
     protected override void OnFormClosed(FormClosedEventArgs e) {
         retired=true; ResetState(); base.OnFormClosed(e);
     }
+    // Each synthetic witness is a distinct child with its own stdout.
+    // Bind replies to the child object and request. Never accept a lane number from text.
+    Process Witness(int v,string name) {
+        var info=new ProcessStartInfo(Application.ExecutablePath,"--witness "+v+" "+name);
+        info.UseShellExecute=false;
+        info.RedirectStandardOutput=true;
+        info.CreateNoWindow=true;
+        return Process.Start(info);
+    }
+    void PairedChecks() {
+        long t=last+1000;
+        for(int phase=0;phase<2;phase++){
+            int old=BeginChoice("Automatic");
+            Report(old,0,"Automatic",true,t);
+            if(phase==1) Report(old,1,"Automatic",true,t);
+            int before=writes;
+            BeginInvoke(new MethodInvoker(delegate { Sample(old,"Automatic",t); }));
+            take.PerformClick();
+            int request=epoch;
+            Application.DoEvents();
+            Check(writes==before && !test.Enabled && humanPending && state.Text=="Waiting for Human");
+            Check(BeginChoice("Automatic")==-1);
+            Report(old,1,"Automatic",true,t);
+            Check(!test.Enabled);
+            using(var a=Witness(request,"Human"))
+            using(var b=Witness(request,"Human")){
+                Check(a.Id!=b.Id && a.Id!=Process.GetCurrentProcess().Id);
+                Check(a.WaitForExit(5000) && b.WaitForExit(5000) && a.ExitCode==0 && b.ExitCode==0);
+                var binding=new Dictionary<Process,int>{{a,0},{b,1}};
+                string expected=request+" Human";
+                foreach(var child in new[]{a,b}){
+                    string receipt=child.StandardOutput.ReadLine();
+                    Check(receipt==expected && child.StandardOutput.ReadLine()==null);
+                    Report(request,binding[child],"Human",true,t+1);
+                    Check(test.Enabled==(child==b));
+                }
+                Check(!binding.ContainsKey(Process.GetCurrentProcess()));
+            }
+            Check(BeginChoice("Automatic")==-1 && state.Text=="Selected Human");
+            Sample(old,"Automatic",t+2);
+            Check(writes==before);
+            Sample(request,"Human",t+2);
+            Check(writes==before+1);
+            ResetState(); t+=10;
+        }
+        Console.WriteLine("PRIORITY waiting=pass selected=pass child_pairs=2 checks={0}",checks);
+    }
     void Lifecycle() {
         long t=last+1000;
         for(int lane=0;lane<2;lane++) {
@@ -214,7 +268,11 @@ class LocalCheck : Form {
         }
         Console.WriteLine("LOCAL checks={0} samples={1} cycles=100 peak_bytes={2}",checks,writes,Process.GetCurrentProcess().PeakWorkingSet64);
     }
-    [STAThread] static void Main() {
-        using(var form=new LocalCheck()) { form.RunChecks(); form.QueueChecks(); form.CheckLoss(); form.Lifecycle(); }
+    [STAThread] static void Main(string[] args) {
+        if(args.Length==3 && args[0]=="--witness"){
+            Console.WriteLine(args[1]+" "+args[2]);
+            return;
+        }
+        using(var form=new LocalCheck()) { form.RunChecks(); form.QueueChecks(); form.CheckLoss(); form.PairedChecks(); form.Lifecycle(); }
     }
 }
