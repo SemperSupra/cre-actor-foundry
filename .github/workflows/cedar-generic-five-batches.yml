@@ -1,0 +1,31 @@
+name: cedar-generic-five-batches
+on:
+  push:
+    paths:
+      - .github/workflows/cedar-generic-five-batches.yml
+permissions:
+  contents: read
+jobs:
+  qualify:
+    strategy:
+      fail-fast: false
+      matrix:
+        batch: [row_anchor, calendar_window, figure_viewport, native_oracle, embodiment-browser]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: experiments/navigation/continuity
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - if: matrix.batch == 'embodiment-browser'
+        run: |
+          npm install --no-save playwright@1.58.2
+          npx playwright install --with-deps chromium firefox webkit
+      - if: matrix.batch != 'native_oracle'
+        run: node ${{ matrix.batch }}.test.cjs
+      - if: matrix.batch == 'native_oracle'
+        run: python native_oracle.py

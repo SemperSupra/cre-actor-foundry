@@ -1,0 +1,12 @@
+require('./row_anchor.js');
+const assert=require('node:assert/strict');
+const ids=Array.from({length:5000},(_,i)=>'id-'+i);
+const a=CedarRowAnchor.capture(ids,18003,24);
+assert.equal(a.id,'id-750');
+assert.equal(CedarRowAnchor.restore(ids,a,44,220000),33005.5);
+assert.equal(CedarRowAnchor.restore([...ids].reverse(),a,24,120000),101979);
+assert.equal(CedarRowAnchor.restore(ids,a,44,20),20);
+const b=CedarRowAnchor.capture(ids,33005.5,44);
+assert.equal(b.id,a.id);assert.equal(b.fraction,a.fraction);
+assert.equal(CedarRowAnchor.restore([],CedarRowAnchor.capture([],0,24),24,0),0);
+console.log('PASS semantic row anchoring and bounds');
