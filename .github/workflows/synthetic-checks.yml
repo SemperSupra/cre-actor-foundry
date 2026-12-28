@@ -1,0 +1,27 @@
+name: Synthetic reconciliation and workbook controls
+on:
+  push:
+    branches: [rdte/synthetic-controls-01]
+permissions:
+  contents: read
+jobs:
+  experiment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [inventory, positive, negative]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - if: matrix.case != 'inventory'
+        run: |
+          sudo apt-get update -qq
+          v=$(apt-cache policy libreoffice-calc | awk '/Candidate:/ {print $2}')
+          sudo apt-get install -y --no-install-recommends "libreoffice-calc=$v"
+          libreoffice --version
+      - run: |
+          python3 --version
+          /usr/bin/time -v python3 checks.py ${{ matrix.case }}
