@@ -48,3 +48,22 @@ fn dimensions(){
  assert_eq!(h.heat(0,60,0),Some((29,29.)));
  println!("30 observations 1080p {:?}",now.elapsed());
 }
+#[test]
+fn layers_and_ties(){
+ use incremental_perception::display::Layer;
+ let mut h=History::new(1,2,1).unwrap();
+ assert!(h.render(Layer::Total,0).is_none());
+ assert!(h.observe(1,0,&[0x888888,1],1000));
+ assert!(h.observe(1,1,&[0x888888,2],1000));
+ assert_eq!(h.render(Layer::Dominant,0).unwrap(),[0x888888,0xff4aa4]);
+ assert_eq!(h.render(Layer::Share,0).unwrap(),[0xffffff,0xff4aa4]);
+ assert_eq!(h.render(Layer::Stable,0).unwrap(),[0x62e2c7,0x0c1929]);
+ let mut layer=Layer::Minute;
+ for _ in 0..6{assert_eq!(h.render(layer,30).unwrap().len(),2);layer=layer.next()}
+ assert_eq!(layer,Layer::Minute);
+ let before=h.render(layer,30);
+ assert!(h.observe(1,2,&[0x888888,2],30000));
+ assert_ne!(before,h.render(layer,30));
+ assert_eq!(h.render(Layer::Dominant,0).unwrap(),[0x888888,2]);
+ h.retire();assert!(h.render(layer,30).is_none());
+}

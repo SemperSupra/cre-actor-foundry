@@ -76,3 +76,53 @@ impl History {
         Some((total,sum))
     }
 }
+
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum Layer { Minute, FiveMinutes, Total, Stable, Dominant, Share }
+impl Layer {
+    pub fn next(self)->Self{
+        match self {
+            Self::Minute=>Self::FiveMinutes,Self::FiveMinutes=>Self::Total,
+            Self::Total=>Self::Stable,Self::Stable=>Self::Dominant,
+            Self::Dominant=>Self::Share,Self::Share=>Self::Minute,
+        }
+    }
+}
+impl History {
+    /// Diagnostic output only. Pink denotes a tie or unsupported color diversity.
+    pub fn render(&self,layer:Layer,half:u32)->Option<Vec<u32>>{
+        if !self.valid || self.next==0{return None}
+        let mut out=vec![0;self.pixels.len()];
+        if matches!(layer,Layer::Minute|Layer::FiveMinutes|Layer::Total){
+            let mut colors=Vec::with_capacity(self.tiles.len());
+            let mut values=Vec::with_capacity(self.tiles.len());
+            for i in 0..self.tiles.len(){
+                let (total,rolling)=self.heat(i,if layer==Layer::Minute{60}else{300},half)?;
+                values.push(if layer==Layer::Total{total as f64}else{rolling});
+            }
+            // Fixed rolling scale saturates at 60 weighted changed samples.
+            let ceiling=if layer==Layer::Total{values.iter().copied().fold(1.,f64::max)}else{60.};
+            for v in values{
+                let level=(255.*(v/ceiling).min(1.).sqrt()) as u32;
+                colors.push((level<<16)|(255u32.saturating_sub(level.abs_diff(128)*2)<<8)|(255-level));
+            }
+            for (i,p) in out.iter_mut().enumerate(){
+                *p=colors[(i/self.width/64)*self.width.div_ceil(64)+(i%self.width)/64];
+            }
+        }else{
+            for (i,c) in out.iter_mut().enumerate(){
+                let p=self.pixel(i)?;
+                *c=match layer{
+                    Layer::Stable=>if p.stable{0x62e2c7}else{0x0c1929},
+                    Layer::Dominant=>p.dominant.map_or(0xff4aa4,|v|v.0),
+                    Layer::Share=>p.dominant.map_or(0xff4aa4,|(_,n)|{
+                        let k=(255*n as u64/self.elapsed as u64) as u32;
+                        k*0x010101
+                    }),
+                    _=>return None,
+                }
+            }
+        }
+        Some(out)
+    }
+}
