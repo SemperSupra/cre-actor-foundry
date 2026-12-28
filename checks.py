@@ -35,7 +35,7 @@ def inventory():
     print('Exact manifest controls passed', trials)
 
 
-def workbook(negative):
+def workbook(mode):
     seed = """<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
  xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"
  xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2"
@@ -45,8 +45,12 @@ def workbook(negative):
  <table:table-cell office:value-type="float" office:value="29"/>
  <table:table-cell table:formula="of:=SUM([.A1:.B1])" office:value-type="float" office:value="42"/>
  </table:table-row></table:table></office:spreadsheet></office:body></office:document>"""
-    if negative:
+    if mode == 'negative':
         seed = seed.replace('table:formula="of:=SUM([.A1:.B1])"', '')
+    elif mode == 'substitute':
+        seed = seed.replace('SUM([.A1:.B1])', '[.A1]+29')
+    elif mode == 'changed':
+        seed = seed.replace('office:value="29"', 'office:value="31"')
     with tempfile.TemporaryDirectory() as d:
         root = Path(d)
         source = root/'sample.ods'
@@ -75,16 +79,24 @@ def workbook(negative):
             assert z.testzip() is None
             xml = ET.fromstring(z.read('xl/worksheets/sheet1.xml'))
             cells = {c.get('r'): c for c in xml.iterfind('.//{*}c')}
-            assert [float(cells[k].findtext('{*}v')) for k in ('A1','B1','C1')] == [13,29,42]
+            values = [float(cells[k].findtext('{*}v')) for k in ('A1','B1','C1')]
+            print('Observed numeric cells', values)
+            assert values == ([13,31,44] if mode == 'changed' else [13,29,42])
             formula = cells['C1'].findtext('{*}f')
-            assert formula == (None if negative else 'SUM(A1:B1)')
-            print('HELD missing formula' if negative else 'PASS exact formula and cached total')
+            print('Observed formula', formula)
+            if mode == 'substitute':
+                assert formula == 'A1+29'
+            if mode == 'negative':
+                assert formula is None
+            matches = formula == 'SUM(A1:B1)'
+            assert matches == (mode in ('positive','changed'))
+            print('PASS exact formula and cached total' if matches else 'HELD formula mismatch')
 
 
 if __name__ == '__main__':
     mode = sys.argv[1]
-    assert mode in ('inventory','positive','negative')
+    assert mode in ('inventory','positive','negative','changed','substitute')
     if mode == 'inventory':
         inventory()
     else:
-        workbook(mode == 'negative')
+        workbook(mode)
