@@ -1,0 +1,27 @@
+name: Windows local indicator checks
+on:
+  push:
+    branches: [rdte/local-indicator-44]
+    paths: ['experiments/local-indicator/**', '.github/workflows/local-indicator.yml']
+permissions:
+  contents: read
+jobs:
+  local:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - shell: powershell
+        working-directory: experiments/local-indicator
+        run: |
+          $ErrorActionPreference='Stop'
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /warnaserror /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:LocalCheck.exe LocalCheck.cs
+          if ($LASTEXITCODE) {throw 'compile failed'}
+          .\LocalCheck.exe
+          if ($LASTEXITCODE) {throw 'local checks failed'}
