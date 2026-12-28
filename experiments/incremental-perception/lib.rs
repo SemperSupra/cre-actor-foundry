@@ -1,5 +1,6 @@
 //! Ordered RGB updates and bounded analysis of the affected tiles.
 //! An error invalidates observation until a new full image is supplied.
+pub mod display;
 mod frame;
 mod scopes;
 mod memory;

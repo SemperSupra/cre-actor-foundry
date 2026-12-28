@@ -1,7 +1,7 @@
 name: Incremental image comparison
 on:
   push:
-    branches: [rdte/layout-memory-39]
+    branches: [rdte/display-history-54]
     paths: [.github/workflows/incremental-perception.yml, 'experiments/incremental-perception/**']
 permissions:
   contents: read
@@ -25,12 +25,5 @@ jobs:
           rustc +1.94.0 -Vv
           cargo +1.94.0 test --offline
           cargo +1.94.0 test --release --offline
-          cargo +1.94.0 run --release --offline --bin compare
-      - if: runner.os == 'Linux'
-        working-directory: experiments/incremental-perception
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends tesseract-ocr-eng tesseract-ocr fonts-dejavu-core python3-pil
-          tesseract --version
-          cargo +1.94.0 build --release --offline --bin ocr_fixture
-          /usr/bin/python3 -B ocr_verify.py
+          cargo +1.94.0 build --release --offline
+          cargo +1.94.0 test --release --offline --test display -- --nocapture
