@@ -6,6 +6,7 @@ using System.Collections.Generic;
 
 class LocalCheck : Form {
     readonly Label state = new Label { Dock=DockStyle.Top, Height=42 };
+    readonly Label evidence = new Label { Dock=DockStyle.Top, Height=42 };
     readonly Button test = new Button { Dock=DockStyle.Bottom, Text="Sample" };
     readonly HashSet<string> held = new HashSet<string>();
     readonly Button take = new Button { Dock=DockStyle.Bottom, Text="Take control", AccessibleName="Take control" };
@@ -19,9 +20,10 @@ class LocalCheck : Form {
     long left, right, last;
 
     LocalCheck() {
-        Text="Synthetic sample"; Width=440; Height=180;
+        Text="Synthetic sample"; Width=440; Height=222;
         state.TextChanged += delegate { state.AccessibleName=state.Text; };
-        Controls.Add(state); Controls.Add(test); Controls.Add(take);
+        evidence.TextChanged += delegate { evidence.AccessibleName=evidence.Text; };
+        Controls.Add(evidence); Controls.Add(state); Controls.Add(test); Controls.Add(take);
         take.Click += delegate {
             if (retired || IsDisposed) return;
             int request=BeginChoice("Human");
@@ -39,13 +41,14 @@ class LocalCheck : Form {
         seen[0]=seen[1]=0;
         humanPending=false; writer=null; candidate=null; held.Clear();
         left=right=-1; state.Text="Paused"; test.Enabled=false;
+        evidence.Text="No current evidence";
     }
-    void Unknown() { ResetState(); state.Text="Unknown"; }
+    void Unknown() { ResetState(); state.Text="Unknown"; evidence.Text="Current evidence unavailable"; }
     int BeginChoice(string name) {
         if(retired || IsDisposed || (humanPending && name!="Human")) return -1;
         ResetState();
         if(retired) {state.Text="Unknown";return -1;}
-        candidate=name; state.Text="Waiting for "+name; return epoch;
+        candidate=name; state.Text="Waiting for "+name; evidence.Text="Waiting for current evidence"; return epoch;
     }
     void TimeAt(long now) {
         if(now<last || (left>=0 && now-left>=100) || (right>=0 && now-right>=100))
@@ -55,10 +58,14 @@ class LocalCheck : Form {
     void Report(int version,int lane,string name,bool clear,long now,int seq=1) {
         if(retired || IsDisposed) return;
         TimeAt(now);
-        if(version!=epoch || candidate==null) return;
+        if(version!=epoch || candidate==null) {
+            evidence.Text=version!=epoch ? "Ignored superseded report" : "Ignored report without selection";
+            return;
+        }
         if(!clear || name!=candidate || (lane!=0 && lane!=1)) {Unknown();return;}
         if(seen[lane]==int.MaxValue || seq!=seen[lane]+1) {Unknown();return;}
         seen[lane]=seq;
+        evidence.Text="Current report received";
         if(lane==0) left=now; else right=now;
         if(left>=0 && right>=0) {
             writer=candidate; state.Text="Selected "+writer; test.Enabled=true;
@@ -67,7 +74,10 @@ class LocalCheck : Form {
     void Sample(int version,string name,long now) {
         if(retired || IsDisposed) return;
         TimeAt(now);
-        if(version!=epoch || writer==null || writer!=name) return;
+        if(version!=epoch || writer==null || writer!=name) {
+            evidence.Text=version!=epoch ? "Ignored superseded sample" : "Ignored sample without matching selection";
+            return;
+        }
         armedEpoch=version; armedName=name;
         try { test.PerformClick(); }
         finally { armedEpoch=-1; armedName=null; }
@@ -90,6 +100,7 @@ class LocalCheck : Form {
             Report(second,0,next,true,t);
             Application.DoEvents();
             Check(queued==i+1 && writes==before && state.Text=="Selected "+next);
+            Check(evidence.AccessibilityObject.Name=="Ignored superseded sample");
             test.PerformClick();
             Check(rejected==i+1 && writes==before);
             BeginInvoke(new MethodInvoker(delegate { Sample(second,next,t+1); }));
@@ -120,9 +131,11 @@ class LocalCheck : Form {
             int next=BeginChoice("Human");
             Report(old,1,"Automatic",true,t+200);
             Check(!test.Enabled && state.Text=="Waiting for Human");
+            Check(evidence.Text=="Ignored superseded report" && evidence.AccessibilityObject.Name==evidence.Text);
             Report(next,0,"Human",true,t+200);
             Report(next,1,"Human",true,t+200);
             Check(state.Text=="Selected Human" && test.Enabled);
+            Check(evidence.Visible && evidence.AccessibilityObject.Name=="Current report received");
             Check(state.Visible && state.AccessibilityObject.Name==state.Text);
         }
         ResetState();
@@ -144,6 +157,10 @@ class LocalCheck : Form {
         }
         Check(clock.ElapsedMilliseconds>=100 && clock.ElapsedMilliseconds<3000);
         Check(!test.Enabled && state.Text=="Unknown" && state.AccessibilityObject.Name=="Unknown");
+        Check(evidence.AccessibilityObject.Name=="Current evidence unavailable");
+        Report(version,0,"Human",true,clock.ElapsedMilliseconds);
+        Check(state.Text=="Unknown" && !test.Enabled && evidence.AccessibilityObject.Name=="Ignored superseded report");
+        Console.WriteLine("DISPLAY superseded_report=distinct loss=distinct accessible=pass");
         Console.WriteLine("LOSS idle_ms={0} checks={1} accessible={2}",clock.ElapsedMilliseconds,checks,state.AccessibilityObject.Name);
     }
     protected override void OnFormClosed(FormClosedEventArgs e) {
