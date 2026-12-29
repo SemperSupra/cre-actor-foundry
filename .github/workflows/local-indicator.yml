@@ -1,7 +1,7 @@
 name: Windows local indicator checks
 on:
   push:
-    branches: [rdte/local-indicator-60]
+    branches: [rdte/local-indicator-61]
     paths: ['experiments/local-indicator/**', '.github/workflows/local-indicator.yml']
 permissions:
   contents: read
